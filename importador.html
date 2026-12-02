@@ -400,6 +400,26 @@
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: var(--gray-200); border-radius: 2px; }
   ::-webkit-scrollbar-thumb:hover { background: var(--gray-400); }
+
+  /* ASISTENTE */
+  .agent-panel { background:#fff; border-radius:6px; box-shadow:0 1px 3px rgba(0,0,0,.1); padding:14px 18px; margin:0 0 18px; }
+  .agent-head { font-size:13px; font-weight:700; margin-bottom:8px; display:flex; align-items:center; gap:8px; }
+  .agent-dot { width:8px; height:8px; border-radius:50%; background:var(--orange); display:inline-block; }
+  .agent-log { max-height:230px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; margin-bottom:8px; }
+  .agent-msg { font-size:13px; line-height:1.5; padding:7px 11px; border-radius:8px; max-width:92%; white-space:pre-wrap; }
+  .agent-msg.bot { background:#F3F4F6; align-self:flex-start; }
+  .agent-msg.me { background:#FFF1E6; align-self:flex-end; }
+  .agent-chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+  .agent-chips button { border:1px solid #D5DBE5; background:#fff; border-radius:14px; padding:4px 11px; font-size:12px; cursor:pointer; font-family:inherit; }
+  .agent-chips button:hover { background:#F2F6FD; border-color:#2F6FD6; }
+  .agent-attach { display:none; }
+  body.mode-assistant .agent-attach { display:block; white-space:nowrap; }
+  body.mode-assistant .agent-log { max-height:380px; min-height:140px; }
+  body.mode-assistant #upload-btn-wrap, body.mode-assistant #cat-box, body.mode-assistant .upload-label { display:none; }
+  body.mode-assistant #upload-section:has(#file-bar.hidden) { display:none; }
+  .agent-form { display:flex; gap:6px; }
+  .agent-form input { flex:1; border:1px solid #D5DBE5; border-radius:6px; padding:7px 10px; font-size:13px; font-family:inherit; }
+  .agent-form button { border:0; background:#DCE6F3; color:#3E5F90; font-weight:600; border-radius:6px; padding:7px 14px; cursor:pointer; font-family:inherit; }
 </style>
 </head>
 <body>
@@ -423,6 +443,10 @@
   <!-- SIDEBAR -->
   <nav class="sidebar">
     <div class="sidebar-section-label">Importadores</div>
+    <div class="sidebar-item" data-importer="asistente" onclick="openAssistant()">
+      <div class="sidebar-item-name">Asistente</div>
+      <div class="sidebar-item-desc">Sube cualquier archivo y lo preparo</div>
+    </div>
     <div class="sidebar-item active" data-importer="articulos" onclick="switchImporter('articulos')">
       <div class="sidebar-item-name">Artículos</div>
       <div class="sidebar-item-desc">Maestros de productos y artículos</div>
@@ -508,6 +532,18 @@
         </div>
         <button class="btn-change" onclick="resetUpload()">Cambiar archivo</button>
       </div>
+    </div>
+
+    <!-- ASISTENTE: reconoce el tipo de archivo y conversa (reglas locales, sin servidor ni IA externa) -->
+    <div id="agent-panel" class="agent-panel hidden">
+      <div class="agent-head"><span class="agent-dot"></span> Asistente del conversor</div>
+      <div id="agent-log" class="agent-log"></div>
+      <div id="agent-chips" class="agent-chips"></div>
+      <form class="agent-form" onsubmit="agentSend(event)">
+        <button type="button" class="agent-attach" onclick="document.getElementById('file-input').click()">Adjuntar archivo</button>
+        <input id="agent-input" type="text" autocomplete="off" placeholder='Escribe, ej: "qué falta", "es de proveedores", "usa la columna Precio Neto para precio de venta"'>
+        <button type="submit">Enviar</button>
+      </form>
     </div>
 
     <!-- STEP 2: MAPPING -->
@@ -1185,7 +1221,9 @@ let fileName = '';
 let shopifySource = false;   // el archivo cargado es una exportación de Shopify
 
 // ─── IMPORTER SWITCH ────────────────────────────────────────
-function switchImporter(key) {
+let assistantMode = false;   // sección "Asistente": el usuario sube cualquier archivo y el asistente elige el importador
+function switchImporter(key, keepAssistant) {
+  if (!keepAssistant) { assistantMode = false; document.body.classList.remove('mode-assistant'); }
   currentImporter = key;
   document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
   document.querySelector(`[data-importer="${key}"]`)?.classList.add('active');
@@ -1207,6 +1245,28 @@ function switchImporter(key) {
   if (catList.length) document.getElementById('cat-status').textContent = `✓ ${catList.length} categorías cargadas`;
   else document.getElementById('cat-status').textContent = `Opcional: sube el export de categorías de Defontana (código, nombre) para completar "${key === 'tivendo' ? 'Id Categoría' : 'Código categoría'}".`;
   resetAll();
+  if (assistantMode) assistantChrome();
+}
+
+// Apariencia de la sección Asistente (menú, título y chat siempre visible)
+function assistantChrome() {
+  document.body.classList.add('mode-assistant');
+  document.body.classList.remove('theme-tivendo');
+  document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
+  document.querySelector('[data-importer="asistente"]')?.classList.add('active');
+  document.getElementById('hero-crumb').innerHTML = 'Conversor universal <span id="breadcrumb-importer">→ Asistente</span>';
+  document.getElementById('hero-title').textContent = 'Asistente de importación';
+  document.getElementById('hero-sub').textContent = 'Adjunta cualquier archivo: reconozco si es de clientes, proveedores, artículos o inventario y lo preparo por ti.';
+  document.getElementById('agent-panel').classList.remove('hidden');
+}
+
+function openAssistant() {
+  switchImporter('articulos');     // limpia el estado
+  assistantMode = true;
+  assistantChrome();
+  document.getElementById('agent-log').innerHTML = '';
+  agentSay('Hola, soy el asistente del conversor. Adjunta un archivo (XLSX, XLS, CSV, TXT o ZIP) y reconozco si es de clientes, proveedores, artículos o inventario, lo parea y lo convierte contigo. También puedes escribir "ayuda".');
+  agentChips([['Adjuntar archivo', 'adjuntar'], ['Ayuda', 'ayuda']]);
 }
 
 // ─── CATEGORÍAS DE DEFONTANA (export: codigo, nombre, codigoPadre, nivel) ───
@@ -1295,6 +1355,7 @@ function resetAll() {
   document.getElementById('result-section').classList.add('hidden');
   document.getElementById('file-input').value = '';
   document.getElementById('inv-panel').classList.add('hidden');
+  if (!assistantMode) document.getElementById('agent-panel').classList.add('hidden');
 }
 
 function resetUpload() { resetAll(); }
@@ -1308,12 +1369,19 @@ function resetToMapping() {
 function handleFile(event) {
   const file = event.target.files[0];
   if (!file) return;
+  if (agentAwaitFill) {   // archivo con los datos faltantes para completar filas: no reemplaza al archivo cargado
+    agentAwaitFill = false;
+    event.target.value = '';
+    agentSay(file.name, 'me');
+    agentFillFromFile(file);
+    return;
+  }
   if (file.size > 25 * 1024 * 1024) { showToast('El archivo supera el máximo de 25 MB.', 'warn'); return; }
   const ext = file.name.split('.').pop().toLowerCase();
   const allowed = ['xlsx','xls','csv','txt','zip'];
   if (!allowed.includes(ext)) { showToast(`Formato no permitido. Acepta: ${allowed.join(', ').toUpperCase()}`, 'warn'); return; }
   fileName = file.name;
-  trackEvent('carga-' + currentImporter);
+  trackEvent(assistantMode ? 'carga-asistente' : 'carga-' + currentImporter);
   const reader = new FileReader();
   reader.onload = async e => {
     try {
@@ -1444,11 +1512,11 @@ function shopifyToTable(rows) {
 // (p. ej. fila 1 con códigos internos y fila 2 con los nombres), usa la fila de las
 // primeras 10 que más se parezca a los campos del importador actual.
 function headerIndex(rows) {
-  const imp = IMPORTERS[currentImporter];
-  const dets = imp.fields.flatMap(f => f.detect.map(normalize));
+  // Usa los campos de todos los importadores (el tipo de archivo aún no se conoce); "contiene" solo con términos de 4+ letras
+  const dets = ['articulos', 'clientes', 'proveedores', 'inventario', currentImporter].flatMap(k => IMPORTERS[k].fields.flatMap(f => f.detect.map(normalize)));
   const score = r => r.filter(c => {
     const hn = normalize(c);
-    return hn && dets.some(d => hn === d || hn.includes(d));
+    return hn && dets.some(d => hn === d || (d.length >= 4 && hn.length <= 40 && hn.includes(d)));
   }).length;
   let hi = 0, best = score(rows[0] || []);
   rows.slice(0, 10).forEach((r, i) => { const sc = score(r); if (sc > best) { best = sc; hi = i; } });
@@ -1550,6 +1618,13 @@ function csvToRows(text) {
 }
 
 function onFileParsed() {
+  // Asistente: si el archivo es claramente de otro tipo, cambia de importador conservando los datos
+  const det = agentDetect();
+  if (det.switchTo) {
+    const k = { rawData, rawHeaders, fileName, shopifySource };
+    switchImporter(det.switchTo, assistantMode);
+    rawData = k.rawData; rawHeaders = k.rawHeaders; fileName = k.fileName; shopifySource = k.shopifySource;
+  }
   document.getElementById('upload-btn-wrap').classList.add('hidden');
   document.getElementById('file-bar').classList.remove('hidden');
   document.getElementById('file-bar-name').textContent = fileName;
@@ -1567,6 +1642,7 @@ function onFileParsed() {
   renderMappingFields();
   document.getElementById('mapping-section').classList.remove('hidden');
   document.getElementById('result-section').classList.add('hidden');
+  agentReport(det);
 }
 
 // ─── AUTODETECT ──────────────────────────────────────────────
@@ -1636,12 +1712,364 @@ function autoDetect() {
     autoMapping[field.key] = best;
     if (best !== '__none__') used.add(best);
   });
+  // Archivo con formato de plantilla Tivendo hacia Artículos Defontana: la descripción es la columna "Nombre"
+  if (currentImporter === 'articulos' && ['esservicio','esexento','idcategoria','codigobarraexterno','palabrasclave','tipoutilidad'].filter(k => heads.some(x => x.hn.includes(k))).length >= 3) {
+    const nm = heads.find(x => x.hn === 'nombre');
+    if (nm && autoMapping.descripcion !== nm.h) { if (autoMapping.descripcion && autoMapping.descripcion !== '__none__') used.delete(autoMapping.descripcion); autoMapping.descripcion = nm.h; }
+  }
   // Artículos sin columna de código: el código de barra hace de código del artículo (los vacíos se completan con el correlativo)
   const ck = codeKey();
   if (ck && autoMapping[ck] === '__none__') {
     const bar = heads.find(x => /barra|barcode/.test(x.hn));
     if (bar) autoMapping[ck] = bar.h;
   }
+}
+
+// ─── ASISTENTE (reglas locales: reconoce el tipo de archivo y responde comandos) ───
+const AGENT_NAMES = { articulos:'Artículos', clientes:'Clientes', proveedores:'Proveedores', inventario:'Mov. Inventario', tivendo:'Art. Tivendo' };
+const AGENT_SIG = {
+  clientes:    ['rut','razonsocial','giro','comuna','direccion','email','correo','telefono','cliente','condicionpago','region','ciudad'],
+  proveedores: ['rut','razonsocial','giro','comuna','direccion','email','correo','telefono','proveedor','condicionpago','region','ciudad'],
+  articulos:   ['sku','precio','costo','barra','barcode','ean','descripcion','unidad','categoria','stock','articulo','producto','codigo'],
+  inventario:  ['cantidad','qty','bodega','costo','stock','articulo','sku','precio','glosa'],
+};
+
+function agentSay(text, who) {
+  const log = document.getElementById('agent-log');
+  const d = document.createElement('div');
+  d.className = 'agent-msg ' + (who || 'bot');
+  d.textContent = text;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+}
+
+function agentChips(list) {
+  const box = document.getElementById('agent-chips');
+  box.innerHTML = '';
+  list.forEach(([label, cmd]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label;
+    b.onclick = () => agentRun(cmd, label);
+    box.appendChild(b);
+  });
+}
+
+// Puntúa cada tipo de importador según columnas y contenido del archivo
+function agentDetect() {
+  const hn = rawHeaders.map(normalize);
+  const fn = normalize(fileName);
+  const score = {}, why = {};
+  Object.keys(AGENT_SIG).forEach(t => {
+    const hit = AGENT_SIG[t].filter(term => hn.some(h => h.includes(term)));
+    score[t] = hit.length; why[t] = hit;
+  });
+  // RUT en el contenido (formato 12.345.678-9) → cliente o proveedor
+  const rutRe = /^\d{1,2}\.?\d{3}\.?\d{3}-?[\dkK]$/;
+  const hasRut = rawHeaders.some((h, i) => {
+    let tot = 0, ok = 0;
+    for (const r of rawData) { const v = String(r[i] ?? '').trim(); if (!v) continue; tot++; if (rutRe.test(v)) ok++; if (tot >= 100) break; }
+    return tot >= 3 && ok / tot >= 0.6;
+  });
+  if (hasRut) { score.clientes += 3; score.proveedores += 3; why.clientes.push('RUT en los datos'); why.proveedores.push('RUT en los datos'); }
+  if (hn.some(h => h.includes('proveedor')) || fn.includes('proveedor')) { score.proveedores += 3; why.proveedores.push('dice "proveedor"'); }
+  if (hn.some(h => h.includes('cliente')) || fn.includes('cliente')) { score.clientes += 3; why.clientes.push('dice "cliente"'); }
+  if (hn.some(h => /cantidad|qty/.test(h)) && hn.some(h => h.includes('bodega'))) { score.inventario += 3; why.inventario.push('cantidad + bodega'); }
+  const tivendoFmt = ['esservicio','esexento','idcategoria','codigobarraexterno','palabrasclave','tipoutilidad','impuestoespecifico'].filter(k => hn.some(h => h.includes(k))).length >= 3;
+  const cur = AGENT_SIG[currentImporter] ? currentImporter : 'articulos';
+  const order = Object.keys(score).sort((a, b) => (score[b] + (b === cur ? 0.5 : 0)) - (score[a] + (a === cur ? 0.5 : 0)));
+  const best = order[0];
+  const tie = (best === 'clientes' || best === 'proveedores') && score.clientes === score.proveedores;
+  let switchTo = (best !== cur && !tie && score[best] >= 4 && score[best] - score[cur] >= 2) ? best : null;
+  // Empate cliente/proveedor (solo RUT, sin pistas): asume Clientes y lo avisa
+  if (tie && cur !== 'clientes' && cur !== 'proveedores' && score.clientes >= 4 && score.clientes - score[cur] >= 2) switchTo = 'clientes';
+  return { best, cur, switchTo, score, why, tie, tivendoFmt };
+}
+
+function agentFieldValues() {
+  const o = {};
+  document.querySelectorAll('#fields-grid .field-select[data-field]').forEach(s => { o[s.dataset.field] = s.value; });
+  return o;
+}
+
+function agentStatus() {
+  const imp = IMPORTERS[currentImporter];
+  const vals = agentFieldValues();
+  const missing = imp.fields.filter(f => f.req && (vals[f.key] || '__none__') === '__none__' && !String(userDefaults[f.key] || '').trim());
+  const mapped = imp.fields.filter(f => (vals[f.key] || '__none__') !== '__none__');
+  const used = new Set(Object.values(vals).filter(v => v !== '__none__'));
+  const loose = rawHeaders.filter(h => !used.has(h));
+  let t = `Importador: ${imp.name}. ${rawData.length.toLocaleString()} filas, ${rawHeaders.length} columnas.\nColumnas pareadas: ${mapped.length}.`;
+  if (missing.length) t += `\nFalta pareo en campos obligatorios: ${missing.map(f => f.label).join(', ')}.`;
+  else t += '\nTodos los campos obligatorios están pareados.';
+  if (loose.length) t += `\nColumnas del archivo sin usar (${loose.length}): ${loose.slice(0, 8).join(', ')}${loose.length > 8 ? '…' : ''}.`;
+  return { text: t, missing };
+}
+
+function agentOfferChips() {
+  const chips = [['Convertir ahora', 'convertir'], ['Qué falta', 'que falta']];
+  ['clientes', 'proveedores', 'articulos', 'inventario'].filter(k => k !== currentImporter)
+    .forEach(k => chips.push(['Es de ' + AGENT_NAMES[k], 'es de ' + AGENT_NAMES[k]]));
+  agentChips(chips);
+}
+
+function agentReport(det) {
+  const panel = document.getElementById('agent-panel');
+  panel.classList.remove('hidden');
+  if (!assistantMode) document.getElementById('agent-log').innerHTML = '';
+  const imp = IMPORTERS[currentImporter];
+  const shown = (det.why[AGENT_SIG[currentImporter] ? currentImporter : 'articulos'] || []).slice(0, 5).join(', ');
+  let intro;
+  if (det.tie && det.switchTo) intro = `Es un archivo de personas/empresas con RUT (${shown}). No distingo si son clientes o proveedores, así que asumí ${imp.name}; dime "es de proveedores" si corresponde.`;
+  else if (det.switchTo) intro = `Reconocí que "${fileName}" es un archivo de ${imp.name} (${shown}), así que seleccioné ese importador por ti.`;
+  else if (det.tie) intro = `Parece un archivo de personas/empresas con RUT, pero no distingo si son clientes o proveedores. Quedé en ${imp.name}; dime "es de proveedores" si corresponde.`;
+  else intro = `Leí "${fileName}" y lo traté como ${imp.name}.${shown ? ' Me basé en: ' + shown + '.' : ''}`;
+  agentSay(intro);
+  if (det.tivendoFmt && currentImporter !== 'tivendo') agentSay('Ojo: este archivo trae columnas de la plantilla de Tivendo (Es Servicio, Id Categoría, etc.). Lo estoy preparando como Artículos de Defontana (de Tivendo a Defontana). Si en cambio quieres generar el archivo para cargar en Tivendo, dime "es de tivendo".');
+  agentSay(agentStatus().text);
+  agentOfferChips();
+}
+
+function agentApplyType(key) {
+  const k = { rawData, rawHeaders, fileName, shopifySource };
+  switchImporter(key, assistantMode);
+  rawData = k.rawData; rawHeaders = k.rawHeaders; fileName = k.fileName; shopifySource = k.shopifySource;
+  showAdvanced = false;
+  document.getElementById('agent-panel').classList.remove('hidden');
+  document.getElementById('upload-btn-wrap').classList.add('hidden');
+  document.getElementById('file-bar').classList.remove('hidden');
+  document.getElementById('file-bar-name').textContent = fileName;
+  document.getElementById('file-bar-rows').textContent = rawData.length.toLocaleString();
+  document.getElementById('file-bar-cols').textContent = rawHeaders.length;
+  if (key === 'inventario') {
+    document.getElementById('inv-panel').classList.remove('hidden');
+    document.getElementById('inv-fecha').value = new Date().toISOString().slice(0, 10);
+  }
+  autoDetect();
+  renderMappingFields();
+  document.getElementById('mapping-section').classList.remove('hidden');
+  document.getElementById('result-section').classList.add('hidden');
+}
+
+function agentSend(e) {
+  e.preventDefault();
+  const inp = document.getElementById('agent-input');
+  const txt = inp.value.trim();
+  if (!txt) return;
+  inp.value = '';
+  agentRun(txt, txt);
+}
+
+// Explica los errores del resultado agrupados, con qué hacer en cada caso
+function agentExplainErrors() {
+  if (document.getElementById('result-section').classList.contains('hidden')) {
+    agentSay('Aún no hay resultado. Dime "convertir" y después te explico los errores que aparezcan.');
+    return;
+  }
+  if (!convertedErrors.length) { agentSay('No hay errores: todas las filas son válidas.'); return; }
+  const groups = {};
+  convertedErrors.forEach(e => e.errs.forEach(m => {
+    const k = m.replace(/\d+/g, '#').replace(/:.*$/, '');
+    const g = groups[k] || (groups[k] = { n: 0, ex: m, rows: [] });
+    g.n++; if (g.rows.length < 6) g.rows.push(e.row);
+  }));
+  const hint = m => /obligatorio vac/i.test(m) ? 'Falta ese dato en la fila. Complétalo en tu archivo, o si está en otra columna dime "usa la columna X para ...". Mientras tanto esa fila no se carga.'
+    : /25 caracteres/i.test(m) ? 'El código es más largo de lo que acepta Defontana (máx. 25). Acórtalo en tu archivo.'
+    : /cantidad|precio\/costo/i.test(m) ? 'El valor debe ser mayor a 0. Revisa esa fila en tu archivo o la columna pareada.'
+    : /duplicad|repetid|omitid/i.test(m) ? 'El código está repetido: se conservó la primera fila y esta se omitió. Puedes descargar el detalle de duplicados.'
+    : 'Corrige esa fila en tu archivo y vuélvelo a cargar, o descarga el detalle de errores.';
+  const lines = Object.values(groups).map(g => `• ${g.n} fila${g.n > 1 ? 's' : ''} (${g.rows.join(', ')}${g.n > g.rows.length ? '…' : ''}): ${g.ex}\n  → ${hint(g.ex)}`);
+  agentSay(`Encontré ${convertedErrors.length} fila${convertedErrors.length > 1 ? 's' : ''} con problemas:\n` + lines.join('\n') + '\nEl botón "Descargar errores" te baja el detalle completo.');
+  agentAskFill();
+}
+
+// ─── Completar datos que faltan (campos obligatorios vacíos) ───
+let agentAwaitFill = false;   // el próximo archivo adjunto trae los datos faltantes (código → valor)
+document.getElementById('file-input').addEventListener('cancel', () => { agentAwaitFill = false; });
+const AGENT_CODE_KEY = { articulos:'id_articulo', tivendo:'codigo', simple:'codigo', clientes:'cod_cliente', proveedores:'cod_proveedor', inventario:'articulo' };
+
+// Grupos de filas con "Campo obligatorio vacío", del campo con más filas al de menos
+function agentMissingList() {
+  const imp = IMPORTERS[currentImporter];
+  const groups = {};
+  convertedErrors.forEach(e => {
+    if (e.isDup) return;
+    (e.errs || []).forEach(m => {
+      const mm = m.match(/^Campo obligatorio vacío: "(.+)"$/);
+      const f = mm && imp.fields.find(x => x.label === mm[1]);
+      if (f) (groups[f.key] = groups[f.key] || { field: f, idx: [] }).idx.push(e.row - 2);
+    });
+  });
+  return Object.values(groups).sort((a, b) => b.idx.length - a.idx.length);
+}
+
+function agentCodeOf(i) {
+  const col = rawHeaders.indexOf(agentFieldValues()[AGENT_CODE_KEY[currentImporter]]);
+  return col < 0 ? '' : String((rawData[i] || [])[col] ?? '').trim();
+}
+
+// Escribe los valores en los datos cargados (el archivo original no se toca), repara el pareo y vuelve a convertir
+function agentApplyFill(group, valueFor) {
+  const vals = agentFieldValues();
+  let col = rawHeaders.indexOf(vals[group.field.key]);
+  if (col < 0) {
+    col = rawHeaders.length;
+    rawHeaders.push('Completado: ' + group.field.label);
+    rawData.forEach(r => { while (r.length < col) r.push(''); r[col] = ''; });
+  }
+  let done = 0; const miss = [];
+  group.idx.forEach(i => {
+    const code = agentCodeOf(i);
+    const v = valueFor(i, code);
+    if (v != null && String(v).trim() !== '') { while (rawData[i].length <= col) rawData[i].push(''); rawData[i][col] = String(v).trim(); done++; }
+    else miss.push(code || ('fila ' + (i + 2)));
+  });
+  autoMapping = Object.assign({}, autoMapping, vals);
+  autoMapping[group.field.key] = rawHeaders[col];
+  renderMappingFields();
+  convertFile();
+  agentSay(`Completé ${done} dato${done === 1 ? '' : 's'} de "${group.field.label}"` + (miss.length ? ` y no encontré valor para ${miss.length} (${miss.slice(0, 6).join(', ')}${miss.length > 6 ? '…' : ''}).` : '.') +
+    `\nVolví a convertir: ${convertedValid.length} filas válidas y ${convertedErrors.length} con problemas.`);
+  if (agentMissingList().length) agentAskFill(); else agentChips(convertedErrors.length ? [['Qué error queda', 'que error queda']] : [['Descargar', 'descargar']]);
+}
+
+function agentAskFill() {
+  const g = agentMissingList();
+  if (!g.length) return false;
+  const f = g[0];
+  const codes = f.idx.slice(0, 6).map(i => agentCodeOf(i) || ('fila ' + (i + 2)));
+  const lab = f.field.label;
+  agentSay(`Puedo ayudarte a completar "${lab}" en ${f.idx.length} fila${f.idx.length > 1 ? 's' : ''} (${codes.join(', ')}${f.idx.length > 6 ? '…' : ''}). Opciones:\n1) Adjunta un archivo con dos columnas: código y ${lab.toLowerCase()}.\n2) Escríbeme los datos: "para el código ${codes[0]} el valor es ..." (uno por mensaje o varios separados por ;).\n3) Dime "usa el código como ${lab.toLowerCase()}" o "completa con Sin dato".`);
+  agentChips([['Adjuntar archivo con los datos', 'adjuntar datos'], ['Usar el código como valor', 'usa el codigo como valor'], ['Descargar así', 'descargar']]);
+  return true;
+}
+
+// Lee el archivo con los datos faltantes (código → valor) y completa las filas
+function agentFillFromFile(file) {
+  const g = agentMissingList()[0];
+  if (!g) { agentSay('No hay datos faltantes que completar.'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const rows = fileToRows(file.name, new Uint8Array(e.target.result));
+      const hs = (rows[0] || []).map(h => String(h).trim());
+      const nh = hs.map(normalize);
+      let kc = nh.findIndex(h => /codigo|sku|^id|rut|articulo|^cod/.test(h)); if (kc < 0) kc = 0;
+      const words = [normalize(g.field.label).slice(0, 6), 'nombre', 'descripcion', 'glosa', 'razon'];
+      let vc = nh.findIndex((h, i) => i !== kc && words.some(w => w && h.includes(w))); if (vc < 0) vc = nh.findIndex((h, i) => i !== kc && h); if (vc < 0) throw new Error('sin columna de valor');
+      const map = new Map();
+      rows.slice(1).forEach(r => { const k = String(r[kc] ?? '').trim().toLowerCase(), v = String(r[vc] ?? '').trim(); if (k && v) map.set(k, v); });
+      agentSay(`Usé la columna "${hs[kc]}" como código y "${hs[vc]}" como valor (${map.size} datos).`);
+      agentApplyFill(g, (i, code) => map.get(code.toLowerCase()));
+    } catch (_) { agentSay('No pude leer ese archivo de datos. Debe tener encabezados y al menos dos columnas: código y el valor a completar.'); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function agentRun(cmd, shownText) {
+  if (cmd === 'adjuntar') { document.getElementById('file-input').click(); return; }
+  if (cmd === 'adjuntar datos') { agentSay(shownText, 'me'); agentAwaitFill = true; agentSay('Elige el archivo con los datos (código y valor); lo uso solo para completar las filas con problemas.'); document.getElementById('file-input').click(); return; }
+  agentSay(shownText, 'me');
+  const t = cmd.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/["'“”«»]/g, '').trim();
+  let m;
+  if (/\b(ayuda|help|que puedes|que haces|comandos)\b/.test(t)) {
+    agentSay('Puedo: reconocer el tipo de archivo, cambiar de importador ("es de proveedores"), parear columnas ("usa la columna Precio Neto para precio de venta"), dejar un campo sin parear ("no mapees costo"), decirte qué falta ("qué falta"), convertir y descargar.');
+    return;
+  }
+  if (!rawData.length) { agentSay('Primero adjunta un archivo y lo reviso.'); if (assistantMode) agentChips([['Adjuntar archivo', 'adjuntar']]); return; }
+
+  // Cambiar de importador
+  if (/\b(es de|es un|es una|cambia a|cambiar a|usa el importador|importador de|tratalo como|son)\b/.test(t) || /^(clientes|proveedores|articulos|inventario|tivendo)$/.test(t)) {
+    const key = /proveedor/.test(t) ? 'proveedores' : /cliente/.test(t) ? 'clientes' : /tivendo/.test(t) ? 'tivendo'
+      : /inventario|movimiento|stock/.test(t) ? 'inventario' : /articulo|producto/.test(t) ? 'articulos' : null;
+    if (key) {
+      if (key === currentImporter) { agentSay(`Ya estoy usando ${AGENT_NAMES[key]}.`); return; }
+      agentApplyType(key);
+      agentSay(`Listo, cambié a ${AGENT_NAMES[key]} y volví a parear las columnas.\n` + agentStatus().text);
+      agentOfferChips();
+      return;
+    }
+  }
+  // Parear una columna con un campo: "usa la columna X para Y"
+  if (!/\bcodigo\s+(como|en|para)\b/.test(t) && (m = t.match(/(?:usa|usar|toma|tomar|mapea|mapear|pon|poner|parea|parear)\s+(?:la\s+)?(?:columna\s+)?(.+?)\s+(?:para|como|en)\s+(?:el\s+|la\s+)?(?:campo\s+)?(.+)$/))) {
+    const nc = normalize(m[1]), nf = normalize(m[2]);
+    const col = rawHeaders.find(h => normalize(h) === nc) || rawHeaders.find(h => nc.length >= 3 && normalize(h).includes(nc));
+    const imp = IMPORTERS[currentImporter];
+    const f = imp.fields.find(x => normalize(x.label) === nf) || imp.fields.find(x => normalize(x.label).includes(nf) && nf.length >= 3)
+      || imp.fields.find(x => normalize(x.key) === nf);
+    if (!col) { agentSay(`No encontré una columna parecida a "${m[1]}". Columnas del archivo: ${rawHeaders.slice(0, 12).join(', ')}${rawHeaders.length > 12 ? '…' : ''}.`); return; }
+    if (!f) { agentSay(`No encontré el campo "${m[2]}" en ${imp.name}. Campos: ${imp.fields.filter(x => !x.advanced).map(x => x.label).join(', ')}.`); return; }
+    const sel = document.querySelector(`#fields-grid .field-select[data-field="${f.key}"]`);
+    if (!sel) { agentSay(`El campo "${f.label}" está oculto: usa "+ opciones → Parear todas las columnas" y vuelve a pedírmelo.`); return; }
+    sel.value = col; autoMapping[f.key] = col;
+    agentSay(`Hecho: "${f.label}" ahora toma la columna "${col}".`);
+    return;
+  }
+  // No parear un campo
+  if (!/(complet|rellen|llen)/.test(t) && (m = t.match(/(?:no mapees|no mapear|quita|quitar|deja vacio|sin)\s+(?:el\s+|la\s+)?(?:campo\s+)?(.+)$/))) {
+    const nf = normalize(m[1]);
+    const f = IMPORTERS[currentImporter].fields.find(x => normalize(x.label).includes(nf) && nf.length >= 3);
+    const sel = f && document.querySelector(`#fields-grid .field-select[data-field="${f.key}"]`);
+    if (sel) { sel.value = '__none__'; autoMapping[f.key] = '__none__'; agentSay(`Listo, "${f.label}" quedó sin parear.`); return; }
+  }
+  // Completar datos faltantes
+  const fillGroup = agentMissingList()[0];
+  const wantsFill = /(usa|usar|pon|poner|copia|copiar)\s+(el\s+)?codigo\s+(como|en|para)/.test(t) || /(complet|rellen|llen)\w*\s+(todo\s+|todas\s+|las\s+|los\s+)?(con|usando)\s+\S/.test(t);
+  if (wantsFill) {
+    if (!fillGroup) { agentSay('No hay datos faltantes que completar: o aún no convertiste, o todas las filas tienen sus datos.'); return; }
+    if (/codigo/.test(t) && /(usa|usar|pon|poner|copia|copiar)/.test(t)) {
+      if (fillGroup.field.key === AGENT_CODE_KEY[currentImporter]) { agentSay('Lo que falta es el código mismo, no puedo usarlo para completarse. Dime "completa con ..." o corrige el archivo.'); return; }
+      agentApplyFill(fillGroup, (i, code) => code);
+    } else {
+      const mm = cmd.match(/(?:complet|rellen|llen)\w*\s+(?:todo\s+|todas\s+|las\s+|los\s+)?(?:con|usando)\s+(.+)$/i);
+      agentApplyFill(fillGroup, () => mm && mm[1]);
+    }
+    return;
+  }
+  if (/(complet|rellen|llen|te doy|te puedo dar|te paso|te mando|los nombres|los datos)/.test(t)) {
+    if (!agentAskFill()) agentSay('No veo datos obligatorios vacíos que completar. Si hay otros errores, pregúntame "qué error" y te los explico.');
+    return;
+  }
+  // Datos escritos en el chat: "para el código A1 el nombre es Mesa" (varios separados por ; o salto de línea)
+  if (fillGroup) {
+    const pairs = new Map();
+    cmd.split(/[;\n]+/).forEach(seg => {
+      const a = seg.match(/para\s+(?:el\s+|la\s+)?(?:codigo|código|articulo|artículo|cliente|proveedor|rut)?\s*([^\s,:=]+)\s*,?\s*(?:(?:el|la)\s+\S+\s+)?(?:es|=|:|->)\s*(.+)$/i) || seg.match(/^\s*([A-Za-z0-9._\-]+)\s*(?:=|:|->)\s*(.+)$/);
+      if (a) pairs.set(a[1].trim().toLowerCase(), a[2].trim());
+    });
+    if (pairs.size) {
+      const known = new Set(fillGroup.idx.map(i => agentCodeOf(i).toLowerCase()));
+      const hit = [...pairs.keys()].filter(k => known.has(k));
+      if (!hit.length) { agentSay('Ninguno de esos códigos está entre las filas con problemas: ' + fillGroup.idx.slice(0, 6).map(i => agentCodeOf(i) || ('fila ' + (i + 2))).join(', ') + '.'); return; }
+      agentApplyFill(fillGroup, (i, code) => pairs.get(code.toLowerCase()));
+      return;
+    }
+  }
+  if (/(error|problema|solucion|solucionar|arreglar|corregir|rechaz|por que fall|no cargo)/.test(t)) { agentExplainErrors(); return; }
+  if (/\b(que falta|falta|resumen|estado|revisa|revisar|como va)\b/.test(t)) {
+    const s = agentStatus();
+    agentSay(s.text + (s.missing.length ? '\nPuedes decirme, por ejemplo: "usa la columna X para ' + s.missing[0].label.toLowerCase() + '".' : '\nPuedes decirme "convertir".'));
+    return;
+  }
+  if (/\b(convert|genera|generar|listo|procesa|procesar)/.test(t)) {
+    const s = agentStatus();
+    if (s.missing.length) { agentSay('Antes de convertir falta parear: ' + s.missing.map(f => f.label).join(', ') + '.'); return; }
+    convertFile();
+    agentSay(`Convertí el archivo: ${convertedValid.length} filas válidas y ${convertedErrors.length} con problemas (el detalle está abajo).`);
+    if (!agentAskFill()) agentChips(convertedErrors.length ? [['Qué error hay', 'que error hay'], ['Descargar', 'descargar']] : [['Descargar', 'descargar']]);
+    return;
+  }
+  if (/\b(descarga|descargar|bajar|baja)\b/.test(t)) {
+    const b = document.querySelector('#result-section .btn-dl.primary');
+    if (!b) { agentSay('Aún no hay resultado. Dime "convertir" primero.'); return; }
+    b.click();
+    agentSay('Descargando el archivo.');
+    return;
+  }
+  if (/\b(ayuda|help|que puedes|que haces|comandos)\b/.test(t)) {
+    agentSay('Puedo: reconocer el tipo de archivo, cambiar de importador ("es de proveedores"), parear columnas ("usa la columna Precio Neto para precio de venta"), dejar un campo sin parear ("no mapees costo"), decirte qué falta ("qué falta"), convertir y descargar.');
+    return;
+  }
+  agentSay('No entendí eso. Prueba con: "qué falta", "es de clientes", "usa la columna X para Y", "convertir" o "ayuda".');
 }
 
 function toggleMoreMenu(e) {
