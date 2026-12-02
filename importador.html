@@ -9,6 +9,7 @@
 <script data-goatcounter="https://defconversor.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap');
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -340,6 +341,53 @@
   .inline-alert { padding: 10px 14px; border-radius: var(--radius-sm); font-size: 12px; margin-bottom: 14px; display: flex; align-items: flex-start; gap: 8px; line-height: 1.6; }
   .inline-alert.warn { background: var(--amber-light); color: var(--amber); border: 1px solid #FDE68A; }
   .inline-alert.info { background: var(--blue-light); color: var(--blue); border: 1px solid #C5D4E5; }
+
+  /* ── TEMA ART. TIVENDO: menú azul oscuro, fondo gris azulado, tarjetas blancas y botones verdes ── */
+  body.theme-tivendo {
+    --font: 'Source Sans 3', 'DM Sans', system-ui, sans-serif;
+    --orange: #22A861; --orange-dark: #178A4D; --orange-light: #E4F5EC; --orange-mid: #BFE8D2;
+    --black: #1E2A5C; --gray-900: #1E2A5C;
+    --nav: #0E1A40; --nav-text: #D3DBF0; --nav-muted: #8793BA; --nav-active: #5B9BFF;
+    background: #EDF0F6; font-family: var(--font);
+  }
+  body.theme-tivendo .header { background: #fff; border-bottom: 1px solid #DDE3EE; }
+  body.theme-tivendo .logo-mark { background: var(--nav); }
+  body.theme-tivendo .header-badge { background: #E4F5EC; color: #178A4D; }
+  /* El menú lateral se mantiene como siempre; el ítem de Tivendo va siempre en azul (seleccionado o no) */
+  .sidebar-item[data-importer="tivendo"] .sidebar-item-name { color: #2F6FD6; }
+  .sidebar-item[data-importer="tivendo"] .sidebar-item-desc { color: #2F6FD6; opacity: .75; }
+  .sidebar-item[data-importer="tivendo"]:hover { background: #F2F6FD; }
+  .sidebar-item[data-importer="tivendo"].active { background: #EAF1FC; border-left-color: #2F6FD6; }
+  .sidebar-item[data-importer="tivendo"].active .sidebar-item-desc { opacity: .9; }
+  body.theme-tivendo .main { max-width: 1100px; }
+  body.theme-tivendo .hero-title, body.theme-tivendo .section-name { color: #1E2A5C; font-weight: 700; }
+  body.theme-tivendo .hero-breadcrumb span { color: #1E2A5C; }
+  body.theme-tivendo .upload-section, body.theme-tivendo #mapping-section, body.theme-tivendo #result-section, body.theme-tivendo .file-bar {
+    background: #fff; border: 0; border-radius: 8px; padding: 20px 22px; box-shadow: 0 1px 4px rgba(30,42,92,.08);
+  }
+  body.theme-tivendo .btn-upload { background: #DCE6F3; color: #3E5F90; border: 0; box-shadow: none; font-weight: 600; }
+  body.theme-tivendo .btn-upload:hover { background: #CCDAEC; box-shadow: none; }
+  body.theme-tivendo .btn-upload svg { stroke: #3E5F90; }
+  body.theme-tivendo .field-card, body.theme-tivendo .metric-card { border-color: #DDE3EE; }
+  body.theme-tivendo .section-num { background: #1E2A5C; }
+  body.theme-tivendo .upload-label-num { background: #1E2A5C; }
+  body.theme-tivendo table.preview thead th { background: #F3F6FB; color: #1E2A5C; }
+
+  /* ── ESTILO ERP DEFONTANA (importadores de Artículos, Clientes, Proveedores, Inventario…):
+        fondo gris, encabezado de tarjeta con línea naranja, tarjetas blancas y botones celeste ── */
+  body:not(.theme-tivendo) { background: #EEEEEE; }
+  body:not(.theme-tivendo) .main { max-width: 1000px; }
+  body:not(.theme-tivendo) .hero { background: #F4F4F4; border-bottom: 3px solid var(--orange); padding: 14px 20px 16px; margin-bottom: 18px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  body:not(.theme-tivendo) .hero-breadcrumb { justify-content: center; margin-bottom: 4px; }
+  body:not(.theme-tivendo) .hero-title { font-size: 16px; font-weight: 600; letter-spacing: 0; margin-bottom: 2px; }
+  body:not(.theme-tivendo) .hero-sub { font-size: 12.5px; }
+  body:not(.theme-tivendo) .upload-section, body:not(.theme-tivendo) #mapping-section, body:not(.theme-tivendo) #result-section, body:not(.theme-tivendo) .file-bar {
+    background: #fff; border: 0; border-radius: 2px; padding: 20px 24px; box-shadow: 0 1px 3px rgba(0,0,0,.1);
+  }
+  body .btn-upload { background: #DCE6F3; color: #3E5F90; border: 0; box-shadow: none; font-weight: 600; }
+  body .btn-upload:hover { background: #CCDAEC; box-shadow: none; }
+  body .btn-upload svg { stroke: #3E5F90; }
+  body:not(.theme-tivendo) .section-name { font-weight: 700; }
   .inline-alert.success { background: var(--green-light); color: var(--green); border: 1px solid #BBF7D0; }
 
   /* HIDDEN */
@@ -412,9 +460,9 @@
   <main class="main">
     <!-- HERO -->
     <div class="hero">
-      <div class="hero-breadcrumb">Conversor universal <span id="breadcrumb-importer">→ Artículos</span></div>
-      <h1 class="hero-title">Convierte y valida en segundos</h1>
-      <p class="hero-sub">Sube tu archivo, revisa el mapeo automático y descarga el importador oficial Defontana.</p>
+      <div class="hero-breadcrumb" id="hero-crumb">Conversor universal <span id="breadcrumb-importer">→ Artículos</span></div>
+      <h1 class="hero-title" id="hero-title">Convierte y valida en segundos</h1>
+      <p class="hero-sub" id="hero-sub">Sube tu archivo, revisa el mapeo automático y descarga el importador oficial Defontana.</p>
     </div>
 
     <!-- STEP 1: UPLOAD -->
@@ -1142,6 +1190,12 @@ function switchImporter(key) {
   document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
   document.querySelector(`[data-importer="${key}"]`)?.classList.add('active');
   document.getElementById('breadcrumb-importer').textContent = `→ ${IMPORTERS[key].name}`;
+  // Art. Tivendo: apariencia parecida a la del producto (menú azul oscuro, fondo gris azulado, botones verdes)
+  const tiv = key === 'tivendo';
+  document.body.classList.toggle('theme-tivendo', tiv);
+  document.getElementById('hero-crumb').innerHTML = tiv ? 'Artículos › <span id="breadcrumb-importer">Importador de artículos</span>' : 'Conversor universal <span id="breadcrumb-importer">→ ' + IMPORTERS[key].name + '</span>';
+  document.getElementById('hero-title').textContent = tiv ? 'Importador de artículos' : 'Convierte y valida en segundos';
+  document.getElementById('hero-sub').textContent = tiv ? 'Sube tu archivo, revisa el mapeo de columnas y descarga el Excel listo para cargar en Tivendo.' : 'Sube tu archivo, revisa el mapeo automático y descarga el importador oficial Defontana.';
 
   // Update accept & fmt tags
   const fmtTags = document.getElementById('fmt-tags');
