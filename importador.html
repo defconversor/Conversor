@@ -1211,6 +1211,9 @@ function resolveCategory(val) {
   if (!v) return null;
   const byCode = catList.find(c => c.code === v);
   if (byCode) return { code: byCode.code };
+  // "ID35", "COD 35", "cat-35", "#35": prefijo + número que coincide con el código de una categoría
+  const m = v.match(/^(?:id|cod|codigo|cat|categoria|#)[\s_:#.-]*0*(\d+)$/i);
+  if (m) { const c = catList.find(x => x.code === m[1] || x.code.replace(/^0+/, '') === m[1]); if (c) return { code: c.code }; }
   // "Padre > Hijo" (o con / |): usa el último tramo y el penúltimo como padre
   const parts = v.split(/\s*[>\/|]\s*/).filter(Boolean);
   const leafN = normalize(parts[parts.length - 1] || v);
