@@ -391,17 +391,16 @@
       <div class="sidebar-item-name">Mov. Inventario</div>
       <div class="sidebar-item-desc">Ingresos y egresos masivos de stock</div>
     </div>
+    <div class="sidebar-item" data-importer="tivendo" onclick="switchImporter('tivendo')">
+      <div class="sidebar-item-name">Art. Tivendo</div>
+      <div class="sidebar-item-desc">Artículos formato Tivendo</div>
+    </div>
     <div class="divider" style="margin: 12px 0;"></div>
     <div class="sidebar-section-label">Próximamente</div>
     <div class="sidebar-item disabled">
       <div class="soon-badge">Pronto</div>
       <div class="sidebar-item-name">Contabilidad</div>
       <div class="sidebar-item-desc">Asientos y movimientos contables</div>
-    </div>
-    <div class="sidebar-item disabled">
-      <div class="soon-badge">Pronto</div>
-      <div class="sidebar-item-name">Art. Tivendo</div>
-      <div class="sidebar-item-desc">Artículos formato Tivendo</div>
     </div>
     <div class="sidebar-item" data-importer="simple" onclick="switchImporter('simple')">
       <div class="sidebar-item-name">Art. y Servicios (Simple)</div>
@@ -444,7 +443,7 @@
         <input type="file" id="file-input" accept=".xlsx,.xls,.csv,.txt,.zip" style="display:none" onchange="handleFile(event)">
       </div>
       <div id="cat-box" style="margin-top:12px;font-size:13px;color:var(--gray-600,#4b5563)">
-        <button type="button" class="btn-upload" style="padding:6px 12px;font-size:13px" onclick="document.getElementById('cat-input').click()">Cargar categorías de Defontana</button>
+        <button type="button" id="cat-btn" class="btn-upload" style="padding:6px 12px;font-size:13px" onclick="document.getElementById('cat-input').click()">Cargar categorías de Defontana</button>
         <span id="cat-status" style="margin-left:8px">Opcional: sube el export de categorías (código, nombre) para completar "Código categoría".</span>
         <input type="file" id="cat-input" accept=".xlsx,.xls,.csv,.txt" style="display:none" onchange="handleCatFile(event)">
       </div>
@@ -1095,6 +1094,34 @@ const IMPORTERS = {
     ],
     outputHeaders: ['codigo','codigo_barra','descripcion','descripcion_detallada','disponible_venta','tipo','unidad','precio','costo','saldo_inicial'],
   },
+
+  // Plantilla de importación de artículos de Tivendo (Ejemplo_Importador_Articulos.xlsx): 18 columnas, valores Si/No y Porciento/Monto
+  tivendo: {
+    name: 'Art. Tivendo',
+    downloadType: 'xlsx',
+    dedupKey: 'codigo',
+    fields: [
+      { key:'codigo',        label:'Código',                req:true,  def:'',   detect:['codigo','sku','code','cod','item','identificador','referencia','ref','id'], cleanCode:true },
+      { key:'nombre',        label:'Nombre',                req:true,  def:'',   detect:['nombre','name','title','titulo','producto','glosa','articulo','descripcion'], cleanSlash:true },
+      { key:'unidad',        label:'Unidad',                req:false, def:'UN', detect:['unidad','um','medida','unit','uom'] },
+      { key:'precio',        label:'Precio',                req:false, def:'',   detect:['precio','precio_venta','price','pvp','valor','venta'], type:'price' },
+      { key:'cod_barra_int', label:'Código barra interno',  req:false, def:'',   detect:['codigo_barra_interno','codigo_barra','barcode','ean13','ean','upc','barra'] },
+      { key:'cod_barra_ext', label:'Código barra externo',  req:false, def:'',   detect:['codigo_barra_externo'], exact:true },
+      { key:'descripcion',   label:'Descripción',           req:false, def:'',   detect:['descripcion_detallada','descripcion_larga','description','detalle','descripcion'] },
+      { key:'es_servicio',   label:'Es Servicio',           req:false, def:'No', detect:['es_servicio','servicio'], type:'si_no' },
+      { key:'es_exento',     label:'Es Exento',             req:false, def:'No', detect:['es_exento','exento'], type:'si_no' },
+      { key:'imp_esp',       label:'Impuesto Específico',   req:false, def:'',   detect:['impuesto_especifico','impuesto_esp'] },
+      { key:'id_categoria',  label:'Id Categoría',          req:false, def:'',   detect:['id_categoria','codigo_categoria','cod_categoria'], exact:true },
+      { key:'disp_venta',    label:'Disponible venta',      req:false, def:'Si', detect:['disponible_venta','disponible'], type:'si_no' },
+      { key:'activo',        label:'Activo',                req:false, def:'Si', detect:['activo','status','estado'], type:'si_no' },
+      { key:'utilidad',      label:'Utilidad',              req:false, def:'',   detect:['utilidad','margen'], type:'num_opt' },
+      { key:'tipo_utilidad', label:'Tipo Utilidad',         req:false, def:'',   detect:['tipo_utilidad','tipo_margen'], type:'tipo_pm', exact:true },
+      { key:'palabras',      label:'Palabras Clave',        req:false, def:'',   detect:['palabras_clave','tags','keywords','etiquetas'] },
+      { key:'desc_max',      label:'Descuento Máximo',      req:false, def:'',   detect:['descuento_maximo','descuento_max'], type:'num_opt' },
+      { key:'tipo_desc_max', label:'Tipo Descuento Máximo', req:false, def:'',   detect:['tipo_descuento_maximo','tipo_descuento'], type:'tipo_pm', exact:true },
+    ],
+    outputHeaders: ['Código','Nombre','Unidad','Precio','Código barra interno','Código barra externo','Descripción','Es Servicio','Es Exento','Impuesto Específico','Id Categoría','Disponible venta','Activo','Utilidad','Tipo Utilidad','Palabras Clave','Descuento Máximo','Tipo Descuento Máximo'],
+  },
 };
 
 // ─── STATE ──────────────────────────────────────────────────
@@ -1121,13 +1148,17 @@ function switchImporter(key) {
   document.getElementById('file-input').accept = '.xlsx,.xls,.csv,.txt,.zip';
   fmtTags.innerHTML = '<span class="fmt-tag">XLSX</span><span class="fmt-tag">XLS</span><span class="fmt-tag">CSV</span><span class="fmt-tag">TXT</span><span class="fmt-tag">ZIP</span>';
 
-  document.getElementById('cat-box').classList.toggle('hidden', key !== 'articulos');
+  document.getElementById('cat-box').classList.toggle('hidden', key !== 'articulos' && key !== 'tivendo');
+  // Artículos y Tivendo usan las mismas categorías de Defontana (el "Id Categoría" de Tivendo es el código de Defontana)
+  if (catList.length) document.getElementById('cat-status').textContent = `✓ ${catList.length} categorías cargadas`;
+  else document.getElementById('cat-status').textContent = `Opcional: sube el export de categorías de Defontana (código, nombre) para completar "${key === 'tivendo' ? 'Id Categoría' : 'Código categoría'}".`;
   resetAll();
 }
 
 // ─── CATEGORÍAS DE DEFONTANA (export: codigo, nombre, codigoPadre, nivel) ───
 let catList = [];   // [{ code, name, parent, nameN }]
-function catActive() { return currentImporter === 'articulos' && catList.length > 0; }
+function catKey() { return currentImporter === 'tivendo' ? 'id_categoria' : 'cod_cat'; }
+function catActive() { return (currentImporter === 'articulos' || currentImporter === 'tivendo') && catList.length > 0; }
 
 function handleCatFile(e) {
   const file = e.target.files[0];
@@ -1320,7 +1351,7 @@ function parseCSVQuoted(text, d) {
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
-    else if (c === '"') q = true;
+    else if (c === '"' && f === '') q = true;   // la comilla solo abre un campo al inicio (así ="123" de Excel queda intacto)
     else if (c === d) { row.push(f); f = ''; }
     else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
     else f += c;
@@ -1455,6 +1486,8 @@ function csvToRows(text) {
     const c = (text.split('\n')[0].match(new RegExp('\\' + d, 'g')) || []).length;
     if (c > max) { max = c; best = d; }
   });
+  // Con comillas: lector que respeta delimitadores y saltos de línea dentro de un campo entre comillas
+  if (text.includes('"')) return parseCSVQuoted(text.trim(), best).map(r => r.map(cleanCSVCell));
   const lines = text.trim().split(/\r?\n/);
   return lines.filter(Boolean).map(l => l.split(best).map(cleanCSVCell));
 }
@@ -1502,6 +1535,9 @@ function colLooksNumeric(h) {
   return total === 0 || nums / total >= 0.6;
 }
 
+// Campo "código del artículo" del importador actual (donde aplica el correlativo): null si no aplica
+function codeKey() { return currentImporter === 'articulos' ? 'id_articulo' : currentImporter === 'tivendo' ? 'codigo' : null; }
+
 function autoDetect() {
   const imp = IMPORTERS[currentImporter];
   autoMapping = {};
@@ -1511,11 +1547,12 @@ function autoDetect() {
     // Código categoría se parea solo si hay categorías cargadas o el archivo trae una columna con ese nombre exacto (ej. FAMILIA_ID)
     const catByHeader = field.key === 'cod_cat' && heads.some(x => ['codigocategoria','codcategoria','familiaid','familia'].includes(x.hn));
     if (field.advanced && !showAdvanced && !(field.key === 'cod_cat' && (catActive() || catByHeader))) { autoMapping[field.key] = '__none__'; return; }
-    const dets = field.detect.map(normalize);
+    // Tivendo con categorías cargadas: Id Categoría también acepta columnas de categoría/familia (el nombre se convierte a su ID)
+    const dets = (field.detect.concat(currentImporter === 'tivendo' && field.key === 'id_categoria' && catActive() ? ['categoria','familia_id','familia','categoria_id'] : [])).map(normalize);
     // Los campos de código/nombre no deben tomar columnas de código/identificador genérico
     const skip = (field.key === 'descripcion' || field.key === 'nombre')
       ? (hn => ['codigo','sku','identificador','cod','code','ref','id','rut'].some(b => hn === b || hn.startsWith(b)))
-      : field.key === 'id_articulo'
+      : (field.key === 'id_articulo' || (currentImporter === 'tivendo' && field.key === 'codigo'))
         ? (hn => /barra|barcode|^ean|familia|categ/.test(hn))   // código de barra y familia/categoría no son el código del artículo
         : (() => false);
     // Código cliente/proveedor y código legal son el mismo RUT: pueden compartir columna
@@ -1524,7 +1561,7 @@ function autoDetect() {
     // (ej. "Lista de Precio" = "PRINCIPAL", "¿Posible vender en cantidad decimal?" = "Sí/No")
     const isNumField = ['price','num','num_dec'].includes(field.type);
     // Precio de venta no debe tomar columnas de compra/costo
-    const skipVenta = (field.key === 'precio_venta' || (field.key === 'precio' && currentImporter === 'simple'))
+    const skipVenta = (field.key === 'precio_venta' || (field.key === 'precio' && (currentImporter === 'simple' || currentImporter === 'tivendo')))
       ? (hn => hn.includes('compra') || hn.includes('costo')) : (() => false);
     let cands = heads.filter(x => (canShare || !used.has(x.h)) && !skip(x.hn) && !skipVenta(x.hn) && (!isNumField || colLooksNumeric(x.h)));
     // En precios, dejar al final columnas de totales, ofertas o rebajas (preferir "Precio normal" / "Unitario")
@@ -1543,9 +1580,10 @@ function autoDetect() {
     if (best !== '__none__') used.add(best);
   });
   // Artículos sin columna de código: el código de barra hace de código del artículo (los vacíos se completan con el correlativo)
-  if (currentImporter === 'articulos' && autoMapping.id_articulo === '__none__') {
+  const ck = codeKey();
+  if (ck && autoMapping[ck] === '__none__') {
     const bar = heads.find(x => /barra|barcode/.test(x.hn));
-    if (bar) autoMapping.id_articulo = bar.h;
+    if (bar) autoMapping[ck] = bar.h;
   }
 }
 
@@ -1586,10 +1624,10 @@ function renderMappingFields() {
   document.getElementById('more-menu').classList.add('hidden');
   document.getElementById('btn-pair-all').textContent = showAdvanced ? 'Ocultar columnas adicionales' : 'Parear todas las columnas';
   // Correlativo para artículos sin código: se activa solo si el archivo no trae columna de código
-  document.getElementById('corr-box').classList.toggle('hidden', currentImporter !== 'articulos');
+  document.getElementById('corr-box').classList.toggle('hidden', !codeKey());
   // Se marca si no hay columna de código o si la columna mapeada trae filas vacías
-  const idCol = rawHeaders.indexOf(autoMapping.id_articulo);
-  document.getElementById('corr-on').checked = currentImporter === 'articulos' &&
+  const idCol = rawHeaders.indexOf(autoMapping[codeKey()]);
+  document.getElementById('corr-on').checked = !!codeKey() &&
     (idCol < 0 || rawData.some(r => String(r[idCol] ?? '').trim() === ''));
 
   imp.fields.forEach(field => {
@@ -1833,6 +1871,17 @@ function transformValue(rawVal, field, defaults) {
     const v = val.toUpperCase().trim();
     val = (['SI','S','YES','Y','1','TRUE','SÍ'].includes(v)) ? 'SI' : 'NO';
   }
+  else if (field.type === 'si_no') {
+    // Tivendo: "Si" / "No" (vacío se mantiene vacío)
+    const v = val.toUpperCase().trim();
+    val = !v ? '' : (['SI','SÍ','S','YES','Y','1','TRUE','ACTIVO','ACTIVA','ACTIVE','VIGENTE','HABILITADO'].includes(v) ? 'Si' : 'No');
+  }
+  else if (field.type === 'num_opt') val = val ? cleanNumDec(val) : '';
+  else if (field.type === 'tipo_pm') {
+    // Tivendo: "Porciento" o "Monto"
+    const v = normalize(val);
+    val = !v ? '' : (['porciento','porcentaje','porc','pct','percent','percentage'].includes(v) || val.includes('%')) ? 'Porciento' : 'Monto';
+  }
   else if (field.type === 'tipo_as') {
     // A = Artículo, S = Servicio
     const v = val.toUpperCase().trim();
@@ -1861,16 +1910,17 @@ function convertFile() {
 
   const imp = IMPORTERS[currentImporter];
   // Correlativo: los artículos sin código reciben PREFIJO + número (se salta los códigos que ya trae el archivo)
-  const corr = currentImporter === 'articulos' && document.getElementById('corr-on').checked;
+  const ck = codeKey();
+  const corr = !!ck && document.getElementById('corr-on').checked;
   const corrPre = document.getElementById('corr-prefix').value.trim().replace(/[^A-Za-z0-9_-]/g, '');   // puede ir vacío
   let corrN = Math.max(1, parseInt(document.getElementById('corr-start').value) || 1);
   const usedCodes = new Set();
-  if (corr && currentMapping.id_articulo && currentMapping.id_articulo !== '__none__') {
-    const ci = rawHeaders.indexOf(currentMapping.id_articulo);
+  if (corr && currentMapping[ck] && currentMapping[ck] !== '__none__') {
+    const ci = rawHeaders.indexOf(currentMapping[ck]);
     rawData.forEach(r => { const v = String(r[ci] ?? '').trim(); if (v) usedCodes.add(v); });
   }
   const nextCode = () => { let c; do { c = corrPre + (corrPre ? String(corrN++).padStart(6, '0') : String(corrN++)); } while (usedCodes.has(c)); usedCodes.add(c); return c; };
-  const missingReq = imp.fields.filter(f => f.req && !(corr && f.key === 'id_articulo') && (!currentMapping[f.key] || currentMapping[f.key] === '__none__') && (!defaults[f.key] || !defaults[f.key].trim()));
+  const missingReq = imp.fields.filter(f => f.req && !(corr && f.key === ck) && (!currentMapping[f.key] || currentMapping[f.key] === '__none__') && (!defaults[f.key] || !defaults[f.key].trim()));
   if (missingReq.length > 0) { showToast(`Campos obligatorios sin mapear ni default: ${missingReq.map(f=>f.label).join(', ')}`, 'warn'); return; }
 
   const headerIdx = {};
@@ -1907,7 +1957,7 @@ function convertFile() {
       const fld = (currentImporter === 'clientes' && field.key === 'cod_cliente' && colName && colName !== currentMapping.cod_legal
         && !/-/.test(String(rawVal ?? ''))) ? { ...field, type: undefined } : field;
       let val = transformValue(rawVal, fld, defaults);
-      if (corr && field.key === 'id_articulo' && !val.trim()) val = nextCode();
+      if (corr && field.key === ck && !val.trim()) val = nextCode();
       if (field.req && !val.trim()) rowErrs.push(`Campo obligatorio vacío: "${field.label}"`);
       out[field.key] = val;
     });
@@ -1925,15 +1975,17 @@ function convertFile() {
 
     // Categoría: con categorías de Defontana cargadas, el nombre (o "Padre > Hijo") se reemplaza por su código
     let catWarn = '';
-    if (catActive() && out.cod_cat) {
-      const orig = out.cod_cat;
+    const catK = catKey();
+    if (catActive() && out[catK]) {
+      const orig = out[catK];
       const res = resolveCategory(orig);
-      if (res && res.code) out.cod_cat = res.code;
+      const sys = 'Defontana';
+      if (res && res.code) out[catK] = res.code;
       else {
-        out.cod_cat = '';
+        out[catK] = '';
         catWarn = res && res.ambiguous
-          ? `Categoría "${orig}" coincide con más de una categoría de Defontana: quedó vacía`
-          : `Categoría "${orig}" no existe en las categorías cargadas: quedó vacía (créala en Defontana)`;
+          ? `Categoría "${orig}" coincide con más de una categoría de ${sys}: quedó vacía`
+          : `Categoría "${orig}" no existe en las categorías cargadas: quedó vacía (créala en ${sys})`;
       }
     }
 
@@ -1988,7 +2040,7 @@ function convertFile() {
           const f = firstSeen[full] || {};
           const kept = f.row ? ` (se conservó la fila ${f.row}${isInv ? `, cantidad ${f.qty}` : ''})` : '';
           errors.push({ row: idx+2, data: out, errs: [`Código duplicado: ${idKey && out[idKey] !== k ? out[idKey] + ' / ' : ''}${k} — omitido${kept}`], isDup: true,
-            dup: { code: k, desc: out.glosa || out.descripcion || '', qty: out.cantidad ?? '', price: out.precio ?? out.precio_venta ?? '', keptRow: f.row || '', keptQty: f.qty ?? '' } });
+            dup: { code: k, desc: out.glosa || out.nombre || out.descripcion || '', qty: out.cantidad ?? '', price: out.precio ?? out.precio_venta ?? '', keptRow: f.row || '', keptQty: f.qty ?? '' } });
           return;
         }
         seenKeys.add(full);
@@ -2004,6 +2056,9 @@ function convertFile() {
         invBodega, out.articulo, out.cantidad, out.precio,
         out.glosa || '', out.comentario || '',
       ];
+    } else if (currentImporter === 'tivendo') {
+      // Plantilla Tivendo: las 18 columnas en el orden del ejemplo
+      outputRow = imp.fields.map(f => out[f.key] ?? '');
     } else if (currentImporter === 'simple') {
       // Importador simple: orden exacto de las 10 columnas
       outputRow = [
@@ -2035,6 +2090,11 @@ function convertFile() {
     // Advertencia: stock_max < stock_min → forzar stock_max a 0
     const rowWarns = [];
     if (catWarn) rowWarns.push(catWarn);
+    if (currentImporter === 'tivendo') {
+      if (out.utilidad && !out.tipo_utilidad) rowWarns.push('Utilidad sin "Tipo Utilidad" (Porciento o Monto)');
+      if (out.desc_max && !out.tipo_desc_max) rowWarns.push('Descuento Máximo sin "Tipo Descuento Máximo" (Porciento o Monto)');
+      if (!parseFloat(out.precio)) rowWarns.push('Precio vacío o 0');
+    }
 
     // Validación geográfica clientes/proveedores
     validateGeo(out, rowWarns);
@@ -2199,9 +2259,10 @@ function renderResult() {
   // Download buttons
   const isInv = currentImporter === 'inventario';
   const isSimple = currentImporter === 'simple';
+  const isTiv = currentImporter === 'tivendo';
   let btns = '';
-  if (isInv || isSimple) {
-    const label = isSimple ? 'Descargar XLSX (Importador Simple)' : 'Descargar XLSX Defontana';
+  if (isInv || isSimple || isTiv) {
+    const label = isTiv ? 'Descargar XLSX Tivendo' : isSimple ? 'Descargar XLSX (Importador Simple)' : 'Descargar XLSX Defontana';
     btns = `<button class="btn-dl primary" onclick="doDownloadXLS()">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       ${label}
@@ -2823,7 +2884,8 @@ function doDownloadXLS() {
   XLSX.utils.book_append_sheet(wb, ws, 'Importador');
   const isInv2 = currentImporter === 'inventario';
   const isSimple2 = currentImporter === 'simple';
-  XLSX.writeFile(wb, outName('_defontana.' + (isInv2 || isSimple2 ? 'xlsx' : 'xls')), { bookType: (isInv2 || isSimple2) ? 'xlsx' : 'xls' });
+  const isTiv2 = currentImporter === 'tivendo';
+  XLSX.writeFile(wb, outName((isTiv2 ? '_tivendo.' : '_defontana.') + (isInv2 || isSimple2 || isTiv2 ? 'xlsx' : 'xls')), { bookType: (isInv2 || isSimple2 || isTiv2) ? 'xlsx' : 'xls' });
   trackEvent('descarga-excel-' + currentImporter);
   askErpSurvey();
 }
