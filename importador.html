@@ -458,8 +458,8 @@
 <div id="user-modal" class="user-modal hidden">
   <form class="user-box" onsubmit="saveUser(event)">
     <div class="user-title">¿Quién eres?</div>
-    <p class="user-text">Escribe tu usuario o correo corporativo para ingresar. Se usa para llevar el conteo de uso; no se guarda tu archivo ni sus datos.</p>
-    <input id="user-email" type="text" placeholder="usuario o usuario@defontana.com" autocomplete="username" required>
+    <p class="user-text">Ingresa con el RUT de tu empresa o tu correo electrónico. Se usa solo para llevar el registro de uso; no se guarda tu archivo ni sus datos.</p>
+    <input id="user-email" type="text" placeholder="RUT empresa o correo electrónico" autocomplete="username" required>
     <div id="user-err" class="user-err"></div>
     <button type="submit">Entrar</button>
   </form>
@@ -3472,51 +3472,35 @@ function askUser(force) {
   document.getElementById('user-modal').classList.remove('hidden');
   document.getElementById('user-email').focus();
 }
-// Usuarios autorizados: se guardan como SHA-256 de "defconv:<usuario>" para no publicar la lista de correos en el repositorio.
-// Restricción básica (el código de la página es público): evita el uso accidental, no es seguridad real.
-const ALLOWED_USERS = new Set(['58c47a0c8d528c164d5bffcb4970babb440945fe96fe9bff077a49790f1e9683','ab8d9c703036674664f9460902a09fd8a53dfea0a629c2dd9c4d694c7aa94f59','a084c37882f1bc6a4de4653961cbc7ac267cf8168513da485885034fcfb87207','65c291bba501f0bdaa78e6e04dc93c9b7b01ad936e3230fc240b5d83066acf92','abed872fed8c608fb0c2b3c42bb2b8ac977b5348f576a70bc0d6855c795ca68f','32aa83f4eb700eaafd0de92938d246fb10096727299b0cd7355c7988946761fa','539d3b660b5f288e5cf7a5704282a24f75c0e2f8059105b30d2b2b8aae1adf65','4fd711d02a388946c803762afcfaceaaed3224fe8681f51dd6171e7a61745d2e','6ca3259409898fc5500e6d4393f43ed313ffaf2d99266f37a2757b857ae9d3f4','a04dde12f1bac7a5e2b7a9c59594dd89acd45f06ffec3754bbd542b7d73bc349','b0204d87d6b354801b477a342bb37353df4c9e53f027beaa6d370c07b4ba4328','4e0372737dd7e4f51be6546753eb7d988710c10a1f1084a51733f8f0c8c29def','0f25758dd444c7e6cfa4e4e85369d340a75c4cdea4315a07d98e083e25d25722','2161a65e15d410bd613255a0ffb6c4d5e2e78f25a495e031f937080ed3a1492c','b96b3b974050aad83cd6a99d6a9e2bdf2bde7cf7f70f6cbbf6451d6ab844bf87','09b0960922096ada2853673dff85d85bda259f393ca2416af5505cd76f2526a1','441d70c0c9fd7b2be0c44a08ffdfd6f2f6dc399743ba8d62d862cb8569c10adf','a0b1ae77e34c2c785507e6950d6b32a9dca6d2a371dc41b4e8d7ff77154b250b','bccfdfbf8b18fd88ce0ef9cbefa57325186102386d9930b67f8842911f9b99af','71cd7e5dcd7bb8cdc61ad350766b80a3392a53a19395bbe3e8258b3e50f9041e','9167c0eb5d793417c1f49755c967a49b1e910705a0950f5e720be8fc6fe3f491','590efc4a9c5269a7dcce745d3ea8b4410bf859632b9b1ea14a42c9eb05f0b4be','dd01b31dbf614d53da8cd0c48cf83e2cabd669053a88a8f7e724d6fe9e39e019','93d569f4e03fc9b22716037a5e881cbb58107e3db92bf313bb74d9130bee2c55','5223cc2c0f27a16c5ffda303550fa263f47ca2adce7f1cb58850e71a436f6cc8','4f1cbfccdb93b31a4e4e3dfc7f7d30369e2c44f49ced5810d108070a6d307b89','2a878bd55e877f7deffbb5093b3b8ca69c211075815d618bb263e19eb9697062','126a9dabfc2f2c7c66fb61ccce6cc1ca9769738ff5dccdd5acb8ba173a2ea98a','3dae8ca1dda0200f19314a0a879556926246b0213821d5ded55887485a514ba5','2a8ed4e7a42a37b4e41b8191f49a1e436a7f3de753e74364d04b2bac73e4e58c','13aad4a506d5db705da84c6cd4dd08968f722742f7421a6fe22a60ca350f6f97','e184e7bc0a5b1bf491cd3aed3e84c80a487977941a9dcc79c82e16f7eba727a7','54a1a1a6c7b2d02dc9f91bdf9a6f60816ccbc33db37c03aa8d2d0a0501abe877','e13de42699ab87b68a7af1dd62ef0e7cd648f8bb3c9c1a663d6e0ace48fb98ff','46887a4210b9b7c08d74022207e576380dad3055716fd7edfa564a8410f3b1f6','db623058a8ad18fa7051d20a1878d13c0024d95fe10d5ed6cc0f2396e33ea2a7','4e69769a9b2c70b19fe0497ee950ef49e115e5df345679a0369f88735db81bc7','abd6fa9ac358faf120b6c985e3029d3b1010af2ff23d25ae001996169e5eca5e','8629fa6bf7040c9fc6e1633d58b211208f5818bc4623dda18688b6d55d681d9f','a74ed1e0b2c28f38dcded340a9c67fbb89a9acd136b034a6a5f00f5c58723283','e08ee45d80e851e680a50090653ca9cf0ba41026e8f3d9b6f203537934371e2c','db25ac9efcf2d19169d9aae6f40736d16d0210137e2ed9c6c7a0a61a29f94fb1','6fd09836d3adb174085a655c3690285c743935992ab452b064b23e453167cdcb','f23f94201990b3102a8c03b03f66287422d7f2a5afcd98a5e5cb586d855d66f1','b8524a49cbaeb8695b2efd98b6dadb569dacc15cf49795512562b37dacc1150c','faa57abe6141f7a4d3d8169822988d0c890032de2734affc0ec708cf95ac24f8','5c503ac6c38b1bab03ee5cdd286682b278313b6a9c96f8b8cfa8fca500e499b9','0b6420b47f004708d77405b157635269620d432a923b6a631e29e87128778fca','d8c00c64f7c34c9499b73a614866126ed9c950735fe32c6421199197a80dbcea','ea4f96835ed1ebe0ccdc5e5943e8acf0859cea8edf07b53185f4389329ed7998','ac9a6680d7d7ea30e8634ed8ce80729db76275b794aceae6122fb27782d66666','4e7b9bd7cc65ea9b7e677502f2955bab354823fc7b5e245c40801a58c365e2e3','f65a39597e9cc8b63bb63542b2052a4da2900294edf46e13f63e468a39bcf53a','147eacfe8c66f536174835ca76ad221abdebefc21b6df8d778ff6f8ece38d497','3fc53a50396869df504bc27d3096fb0c6b1d5afc206b541116b3bf8ce3bc008d','8d758c2fd91d3f5ba33ef79097b2fe83016cdd0313bbd068ce2b051ec6fbd51d','c689e0b3fb3f8da3b1f5769b47673bb168fadd71616ce37fc263424e6d4ea4ae','9a4f9caab3e2e8190f635c53a9f4cb7ddf7c2cf6be69701b25d0eb4915ddfb9b','4a43dbc0e913ab25e8c59f8d873b7c541be83c76d77847da3eed86ef54345c35','c2ae50ef2f2568052fed14cd293711f1cab3e80fc78b5201aa527d447abff25f','9a80286f94f872651b675d7e83d6f24be53cda887ce7f49f52c981f239358914','39217c20ccc1af43b7f1bcf7bd6f4c5bdcdc537adfd043fbe79789f788171a6a','e6a50170c3a55f54e5b310e4ba2b187d101b3fadb482dab23a919838355d77ac','b9e3229fcc32de58d2469c88a983dfad80f809a2b4e1ba2beae49a2d7033eb6d','2755ba1cd36b81067d654f09d62e63d73691c66e215c1ec16583cd4f21d4dc35']);
-function sha256(str) {
-  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
-  const b = Array.from(new TextEncoder().encode(str));
-  const l = b.length * 8;
-  b.push(0x80); while (b.length % 64 !== 56) b.push(0);
-  for (let i = 7; i >= 0; i--) b.push(i > 3 ? 0 : (l >>> (i * 8)) & 255);
-  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-  const rr = (x, n) => (x >>> n) | (x << (32 - n));
-  for (let o = 0; o < b.length; o += 64) {
-    const w = [];
-    for (let i = 0; i < 16; i++) w[i] = (b[o+i*4] << 24) | (b[o+i*4+1] << 16) | (b[o+i*4+2] << 8) | b[o+i*4+3];
-    for (let i = 16; i < 64; i++) {
-      const s0 = rr(w[i-15],7) ^ rr(w[i-15],18) ^ (w[i-15] >>> 3), s1 = rr(w[i-2],17) ^ rr(w[i-2],19) ^ (w[i-2] >>> 10);
-      w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0;
-    }
-    let [a, bb, c, d, e, f, g, h] = H;
-    for (let i = 0; i < 64; i++) {
-      const t1 = (h + (rr(e,6) ^ rr(e,11) ^ rr(e,25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
-      const t2 = ((rr(a,2) ^ rr(a,13) ^ rr(a,22)) + ((a & bb) ^ (a & c) ^ (bb & c))) | 0;
-      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0;
-    }
-    [a, bb, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) | 0; });
-  }
-  return H.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
+// Identificación sin restricción: solo deja registro de quién ingresa.
+// Acepta usuario o correo Defontana (queda "usuario"), otro correo (queda completo) o RUT de empresa (queda "rut-<números+dv>").
+function rutDvOk(body, dv) {
+  let s = 0, m = 2;
+  for (let i = body.length - 1; i >= 0; i--) { s += +body[i] * m; m = m === 7 ? 2 : m + 1; }
+  const r = 11 - (s % 11);
+  return dv === (r === 11 ? '0' : r === 10 ? 'k' : String(r));
 }
-function userAllowed(alias) { return ALLOWED_USERS.has(sha256('defconv:' + alias)); }
+function parseUserId(v) {
+  v = v.trim().toLowerCase();
+  const r = v.replace(/[.\s]/g, '').match(/^(\d{6,9})-?([\dk])$/);
+  if (r) return rutDvOk(r[1], r[2]) ? { id: 'rut-' + r[1] + r[2] } : { err: 'El RUT no es válido. Revisa el número y el dígito verificador.' };
+  const m = v.match(/^([a-zñ0-9._+-]+)(?:@([a-z0-9.-]+\.[a-z]{2,}))?$/);
+  if (!m) return { err: 'Escribe tu RUT de empresa o tu correo electrónico.' };
+  return { id: (!m[2] || m[2] === 'defontana.com') ? m[1] : m[1] + '@' + m[2] };
+}
 
 function saveUser(e) {
   e.preventDefault();
-  const v = document.getElementById('user-email').value.trim().toLowerCase();
-  const m = v.match(/^([a-zñ0-9._-]+)(?:@defontana\.com)?$/);   // acepta "usuario" o "usuario@defontana.com"
-  if (!m) { document.getElementById('user-err').textContent = 'Escribe tu usuario o tu correo corporativo.'; return; }
-  if (!userAllowed(m[1])) { document.getElementById('user-err').textContent = 'Ese usuario no tiene acceso. Revisa que esté bien escrito o pide que te agreguen.'; return; }
-  currentUser = m[1];
+  const p = parseUserId(document.getElementById('user-email').value);
+  if (p.err) { document.getElementById('user-err').textContent = p.err; return; }
+  currentUser = p.id;
   userStore(currentUser);
   document.getElementById('user-modal').classList.add('hidden');
   showUserChip();
   trackEvent('ingreso');
 }
 (function initUser() {
-  currentUser = (userStore() || '').replace(/[^a-zñ0-9._-]/g, '');
-  if (currentUser && !userAllowed(currentUser)) { currentUser = ''; userStore(''); }   // usuario guardado que ya no está autorizado
+  currentUser = (userStore() || '').replace(/[^a-zñ0-9._+@-]/g, '');
   // El contador de GoatCounter carga en segundo plano: se espera a que esté listo para registrar el ingreso
   if (currentUser) { showUserChip(); window.addEventListener('load', () => setTimeout(() => trackEvent('ingreso'), 1000)); } else askUser();
 })();
