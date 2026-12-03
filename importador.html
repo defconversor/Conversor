@@ -493,6 +493,16 @@
       <div class="sidebar-item-name">Art. Tivendo</div>
       <div class="sidebar-item-desc">Artículos formato Tivendo</div>
     </div>
+    <div class="sidebar-item disabled">
+      <div class="soon-badge">Próximamente</div>
+      <div class="sidebar-item-name">Cartolas Bancarias</div>
+      <div class="sidebar-item-desc">Movimientos de cartolas del banco</div>
+    </div>
+    <div class="sidebar-item disabled">
+      <div class="soon-badge">Próximamente</div>
+      <div class="sidebar-item-name">Categorías</div>
+      <div class="sidebar-item-desc">Categorías para carga masiva</div>
+    </div>
     <div class="divider" style="margin: 12px 0;"></div>
     <div class="sidebar-section-label">Próximamente</div>
     <div class="sidebar-item disabled">
@@ -3384,7 +3394,6 @@ function doDownloadTXT() {
   const blob = new Blob([lines], { type:'text/plain;charset=utf-8' });
   trigger(blob, outName('_defontana.txt'));
   trackEvent('descarga-txt-' + currentImporter);
-  askErpSurvey();
 }
 
 function doDownloadXLS() {
@@ -3398,7 +3407,6 @@ function doDownloadXLS() {
   const isTiv2 = currentImporter === 'tivendo';
   XLSX.writeFile(wb, outName((isTiv2 ? '_tivendo.' : '_defontana.') + (isInv2 || isSimple2 || isTiv2 ? 'xlsx' : 'xls')), { bookType: (isInv2 || isSimple2 || isTiv2) ? 'xlsx' : 'xls' });
   trackEvent('descarga-excel-' + currentImporter);
-  askErpSurvey();
 }
 
 // Detalle de los códigos repetidos que se omitieron: qué fila se conservó y cuál se descartó, para decidir cuáles sí cargar
@@ -3566,7 +3574,7 @@ function askErpSurvey(importer) {
 
 // Si quedó una encuesta sin responder de una visita anterior, la vuelve a mostrar
 window.addEventListener('load', () => {
-  try { const p = localStorage.getItem(SURVEY_KEY); if (p && IMPORTERS[p]) setTimeout(() => askErpSurvey(p), 1500); } catch (_) {}
+  surveyStore(''); // encuesta desactivada: limpia pendientes guardados
 });
 
 function trigger(blob, name) {
