@@ -401,18 +401,6 @@
   ::-webkit-scrollbar-thumb { background: var(--gray-200); border-radius: 2px; }
   ::-webkit-scrollbar-thumb:hover { background: var(--gray-400); }
 
-  /* IDENTIFICACIÓN DEL CONSULTOR */
-  .user-modal { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:10000; display:flex; align-items:center; justify-content:center; padding:16px; }
-  .user-modal.hidden { display:none; }
-  .user-box { background:#fff; border-radius:8px; padding:24px; width:100%; max-width:380px; box-shadow:0 8px 30px rgba(0,0,0,.25); }
-  .user-title { font-size:17px; font-weight:700; margin-bottom:6px; }
-  .user-text { font-size:13px; color:#4b5563; margin:0 0 12px; line-height:1.5; }
-  .user-box input { width:100%; box-sizing:border-box; border:1px solid #D5DBE5; border-radius:6px; padding:9px 11px; font-size:14px; font-family:inherit; }
-  .user-box button { margin-top:12px; width:100%; border:0; background:var(--orange); color:#fff; font-weight:600; border-radius:6px; padding:10px; cursor:pointer; font-family:inherit; font-size:14px; }
-  .user-err { color:#DC2626; font-size:12px; min-height:16px; margin-top:6px; }
-  .user-chip { border:1px solid #D5DBE5; background:#fff; border-radius:14px; padding:3px 11px; font-size:12px; cursor:pointer; font-family:inherit; color:#374151; }
-  .user-chip.hidden { display:none; }
-
   /* ASISTENTE */
   .agent-panel { background:#fff; border-radius:6px; box-shadow:0 1px 3px rgba(0,0,0,.1); padding:14px 18px; margin:0 0 18px; }
   .agent-head { font-size:13px; font-weight:700; margin-bottom:8px; display:flex; align-items:center; gap:8px; }
@@ -449,21 +437,9 @@
     <span class="header-subtitle">Conversor inteligente · Importadores</span>
   </div>
   <div style="display:flex;align-items:center;gap:10px">
-    <button type="button" id="user-chip" class="user-chip hidden" onclick="askUser(true)" title="Cambiar usuario"></button>
     <div class="header-badge">v2.0</div>
   </div>
 </header>
-
-<!-- Identificación del consultor (solo para el conteo de uso; no es un control de acceso) -->
-<div id="user-modal" class="user-modal hidden">
-  <form class="user-box" onsubmit="saveUser(event)">
-    <div class="user-title">¿Quién eres?</div>
-    <p class="user-text">Ingresa con el RUT de tu empresa o tu correo electrónico. Se usa solo para llevar el registro de uso; no se guarda tu archivo ni sus datos.</p>
-    <input id="user-email" type="text" placeholder="RUT empresa o correo electrónico" autocomplete="username" required>
-    <div id="user-err" class="user-err"></div>
-    <button type="submit">Entrar</button>
-  </form>
-</div>
 
 <div class="app-layout">
   <!-- SIDEBAR -->
@@ -3452,58 +3428,12 @@ function trackEvent(name) {
   try {
     if (window.goatcounter && typeof window.goatcounter.count === 'function') {
       window.goatcounter.count({ path: name, title: name, event: true });
-      // Mismo evento con el usuario (ej. "u-cmendez-carga-clientes") para ver cuánto usa cada consultor
-      if (currentUser) window.goatcounter.count({ path: 'u-' + currentUser + '-' + name, title: 'u-' + currentUser + '-' + name, event: true });
     }
   } catch (_) {}
 }
 
-// ─── IDENTIFICACIÓN DEL CONSULTOR ───────────────────────────
-// Solo sirve para estadísticas de uso: guarda el alias (lo anterior a @) en este navegador. No es un control de acceso.
-let currentUser = '';
-function userStore(v) { try { return v === undefined ? localStorage.getItem('defconv-user') : localStorage.setItem('defconv-user', v); } catch (_) { return ''; } }
-function showUserChip() {
-  const c = document.getElementById('user-chip');
-  c.textContent = currentUser; c.classList.toggle('hidden', !currentUser);
-}
-function askUser(force) {
-  document.getElementById('user-email').value = '';
-  document.getElementById('user-err').textContent = '';
-  document.getElementById('user-modal').classList.remove('hidden');
-  document.getElementById('user-email').focus();
-}
-// Identificación sin restricción: solo deja registro de quién ingresa.
-// Acepta usuario o correo Defontana (queda "usuario"), otro correo (queda completo) o RUT de empresa (queda "rut-<números+dv>").
-function rutDvOk(body, dv) {
-  let s = 0, m = 2;
-  for (let i = body.length - 1; i >= 0; i--) { s += +body[i] * m; m = m === 7 ? 2 : m + 1; }
-  const r = 11 - (s % 11);
-  return dv === (r === 11 ? '0' : r === 10 ? 'k' : String(r));
-}
-function parseUserId(v) {
-  v = v.trim().toLowerCase();
-  const r = v.replace(/[.\s]/g, '').match(/^(\d{6,9})-?([\dk])$/);
-  if (r) return rutDvOk(r[1], r[2]) ? { id: 'rut-' + r[1] + r[2] } : { err: 'El RUT no es válido. Revisa el número y el dígito verificador.' };
-  const m = v.match(/^([a-zñ0-9._+-]+)(?:@([a-z0-9.-]+\.[a-z]{2,}))?$/);
-  if (!m) return { err: 'Escribe tu RUT de empresa o tu correo electrónico.' };
-  return { id: (!m[2] || m[2] === 'defontana.com') ? m[1] : m[1] + '@' + m[2] };
-}
-
-function saveUser(e) {
-  e.preventDefault();
-  const p = parseUserId(document.getElementById('user-email').value);
-  if (p.err) { document.getElementById('user-err').textContent = p.err; return; }
-  currentUser = p.id;
-  userStore(currentUser);
-  document.getElementById('user-modal').classList.add('hidden');
-  showUserChip();
-  trackEvent('ingreso');
-}
-(function initUser() {
-  currentUser = (userStore() || '').replace(/[^a-zñ0-9._+@-]/g, '');
-  // El contador de GoatCounter carga en segundo plano: se espera a que esté listo para registrar el ingreso
-  if (currentUser) { showUserChip(); window.addEventListener('load', () => setTimeout(() => trackEvent('ingreso'), 1000)); } else askUser();
-})();
+// Ingreso sin identificación: solo se cuenta la visita (sin usuario ni datos).
+window.addEventListener('load', () => setTimeout(() => trackEvent('ingreso'), 1000));
 
 // ─── ENCUESTA: ¿LOGRASTE SUBIRLO AL ERP? ─────────────────────
 // Tarjeta no bloqueante tras descargar. Solo registra eventos agregados (ej. "erp-ok-articulos",
