@@ -574,7 +574,10 @@
       <div id="inv-panel" class="inv-panel hidden">
         <div>
           <div class="inv-panel-label">Tipo comprobante</div>
-          <input type="text" id="inv-tipo" value="AP" maxlength="10" placeholder="AP">
+          <select id="inv-tipo" onchange="updateFichaNote()">
+            <option value="AP">APERTURA DE INVENTARIO</option>
+            <option value="PE">PARTE DE ENTRADA</option>
+          </select>
         </div>
         <div>
           <div class="inv-panel-label">Fecha del movimiento</div>
@@ -1175,9 +1178,24 @@ const IMPORTERS = {
       { key:'precio',     label:'Precio / Costo',     req:true,  def:'',  detect:['costo','cost','precio','price','valor'], type:'price' },
       { key:'glosa',      label:'Glosa',              req:false, def:'',  detect:['glosa','descripcion','description','detalle','title','titulo'], cleanSlash:true },
       { key:'comentario', label:'Comentario',         req:false, def:'',  detect:['comentario','observacion','comment','nota'] },
-      { key:'bod_origen', label:'Bodega origen',      req:false, def:'',  detect:['bodega_origen','bod_origen','origen'] },
+      { key:'cod_ficha', label:'RUT (Código de ficha) — Parte de entrada', req:false, def:'', detect:['rut','rut_proveedor','codigo_ficha','ficha','codigo_de_ficha'], type:'rut' },
+      // Lotes: cada lote genera una fila del movimiento con su cantidad y vencimiento. La cantidad del lote 1 es la columna "Cantidad".
+      { key:'lote',  label:'Lote',                     req:false, def:'', detect:['lote','lote1','lot','batch','nro_lote'], exact:true },
+      { key:'vcto',  label:'Fecha vencimiento lote',   req:false, def:'', detect:['vcto','vcto1','vencimiento','fecha_vencimiento','fecha_vencimiento_lote','vence'], exact:true },
+      { key:'lote2', label:'Lote 2',                   req:false, advanced:true, showIfPresent:true, def:'', detect:['lote2'], exact:true },
+      { key:'vcto2', label:'Fecha vencimiento lote 2', req:false, advanced:true, showIfPresent:true, def:'', detect:['vcto2','vencimiento2'], exact:true },
+      { key:'cant2', label:'Cantidad lote 2',          req:false, advanced:true, showIfPresent:true, def:'', detect:['cantidad2','cant2'], exact:true, type:'num_dec' },
+      { key:'lote3', label:'Lote 3',                   req:false, advanced:true, showIfPresent:true, def:'', detect:['lote3'], exact:true },
+      { key:'vcto3', label:'Fecha vencimiento lote 3', req:false, advanced:true, showIfPresent:true, def:'', detect:['vcto3','vencimiento3'], exact:true },
+      { key:'cant3', label:'Cantidad lote 3',          req:false, advanced:true, showIfPresent:true, def:'', detect:['cantidad3','cant3'], exact:true, type:'num_dec' },
+      { key:'lote4', label:'Lote 4',                   req:false, advanced:true, showIfPresent:true, def:'', detect:['lote4'], exact:true },
+      { key:'vcto4', label:'Fecha vencimiento lote 4', req:false, advanced:true, showIfPresent:true, def:'', detect:['vcto4','vencimiento4'], exact:true },
+      { key:'cant4', label:'Cantidad lote 4',          req:false, advanced:true, showIfPresent:true, def:'', detect:['cantidad4','cant4'], exact:true, type:'num_dec' },
+      { key:'lote5', label:'Lote 5',                   req:false, advanced:true, showIfPresent:true, def:'', detect:['lote5'], exact:true },
+      { key:'vcto5', label:'Fecha vencimiento lote 5', req:false, advanced:true, showIfPresent:true, def:'', detect:['vcto5','vencimiento5'], exact:true },
+      { key:'cant5', label:'Cantidad lote 5',          req:false, advanced:true, showIfPresent:true, def:'', detect:['cantidad5','cant5'], exact:true, type:'num_dec' },
     ],
-    outputHeaders: ['Tipo comprobante','Fecha','Centro Negocio','Bodega Origen','Bodega Destino','Artículo','Cantidad','Precio','Glosa','Comentario'],
+    outputHeaders: ['Tipo comprobante','Fecha','Centro Negocio','Bodega Origen','Bodega Destino','Articulo','Cantidad','Precio','Glosa','Comentario','Clasificador 1','Clasificador 2','Tipo centralizacion','Tipo de compra','Código de ficha','Lote','Fecha vencimiento lote','Serie manual','Prefijo Serie','Indice serie','Sufijo Serie','Centro negocio detalle'],
   },
 
   simple: {
@@ -1751,7 +1769,7 @@ function autoDetect() {
   imp.fields.forEach(field => {
     // Código categoría se parea solo si hay categorías cargadas o el archivo trae una columna con ese nombre exacto (ej. FAMILIA_ID)
     const catByHeader = field.key === 'cod_cat' && heads.some(x => ['codigocategoria','codcategoria','familiaid','familia'].includes(x.hn));
-    if (field.advanced && !showAdvanced && !(field.key === 'cod_cat' && (catActive() || catByHeader))) { autoMapping[field.key] = '__none__'; return; }
+    if (field.advanced && !field.showIfPresent && !showAdvanced && !(field.key === 'cod_cat' && (catActive() || catByHeader))) { autoMapping[field.key] = '__none__'; return; }
     // Tivendo con categorías cargadas: Id Categoría también acepta columnas de categoría/familia (el nombre se convierte a su ID)
     const dets = (field.detect.concat(currentImporter === 'tivendo' && field.key === 'id_categoria' && catActive() ? ['categoria','familia_id','familia','categoria_id'] : [])).map(normalize);
     // Los campos de código/nombre no deben tomar columnas de código/identificador genérico
@@ -2152,6 +2170,21 @@ document.addEventListener('click', () => { const m = document.getElementById('mo
 
 // Muestra (o oculta) todas las columnas del formato ERP y autodetecta las nuevas,
 // conservando lo que el usuario ya eligió en los campos principales.
+// Parte de entrada: el RUT (código de ficha) es obligatorio; sin columna de RUT se usa 11.111.111-1 y se avisa en pantalla
+function updateFichaNote() {
+  const n = document.getElementById('ficha-note');
+  if (!n) return;
+  const sel = document.querySelector('[data-field="cod_ficha"]');
+  const tipo = document.getElementById('inv-tipo').value;
+  const sin = !sel || sel.value === '__none__';
+  const card = document.querySelector('[data-only-pe]');
+  if (card) card.style.display = (currentImporter === 'inventario' && tipo === 'PE') ? '' : 'none';   // el RUT solo aparece con Parte de entrada
+  const badge = document.getElementById('ficha-badge');
+  if (badge) { badge.textContent = 'Obligatorio'; badge.className = 'field-badge required'; }
+  n.style.display = (currentImporter === 'inventario' && tipo === 'PE' && sin) ? 'block' : 'none';
+  n.textContent = '⚠️ Parte de entrada sin columna de RUT: se usará 11.111.111-1 como código de ficha en todas las filas (y en las que vengan sin RUT).';
+}
+
 function toggleAdvancedFields() {
   const imp = IMPORTERS[currentImporter];
   const prevMap = {}, prevDef = {};
@@ -2188,17 +2221,18 @@ function renderMappingFields() {
     (idCol < 0 || rawData.some(r => String(r[idCol] ?? '').trim() === ''));
 
   imp.fields.forEach(field => {
-    if (field.advanced && !showAdvanced && !(field.key === 'cod_cat' && (catActive() || autoMapping.cod_cat !== '__none__'))) return;
+    if (field.advanced && !showAdvanced && !(field.showIfPresent && autoMapping[field.key] !== '__none__') && !(field.key === 'cod_cat' && (catActive() || autoMapping.cod_cat !== '__none__'))) return;
     const isAuto = autoMapping[field.key] !== '__none__';
     const card = document.createElement('div');
     card.className = 'field-card';
+    if (field.key === 'cod_ficha') card.dataset.onlyPe = '1';   // solo se muestra con Parte de entrada
 
     const defVal = field.def === 'today' ? getTodayStr() : (field.def || '');
 
     card.innerHTML = `
       <div class="field-card-top">
         <span class="field-name">${field.label}</span>
-        <span class="field-badge ${field.req ? 'required' : 'optional'}">${field.req ? 'Obligatorio' : 'Opcional'}</span>
+        <span class="field-badge ${field.req ? 'required' : 'optional'}" ${field.key === 'cod_ficha' ? 'id="ficha-badge"' : ''}>${field.req ? 'Obligatorio' : 'Opcional'}</span>
       </div>
       <select class="field-select" data-field="${field.key}">
         <option value="__none__">— No mapear —</option>
@@ -2208,11 +2242,15 @@ function renderMappingFields() {
         <span class="field-default-label">Default:</span>
         <input class="field-default-input" data-default="${field.key}" value="${esc(defVal)}" placeholder="valor por defecto">
       </div>
+      ${field.key === 'cod_ficha' ? '<div id="ficha-note" style="display:none;font-size:12px;color:var(--amber);background:var(--amber-light);border:1px solid #FDE68A;border-radius:6px;padding:6px 8px;margin-top:8px"></div>' : ''}
       ${isAuto ? `<div class="field-autodetect"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Detectado automáticamente</div>` : ''}
     `;
     grid.appendChild(card);
     userDefaults[field.key] = defVal;
   });
+
+  grid.onchange = updateFichaNote;
+  updateFichaNote();
 
   // Extra unmapped columns
   const mappedCols = new Set(Object.values(autoMapping).filter(v => v !== '__none__'));
@@ -2409,7 +2447,11 @@ function transformValue(rawVal, field, defaults) {
   let val = (rawVal !== undefined && rawVal !== null && rawVal !== '') ? String(rawVal).trim() : '';
   if (!val) val = defaults[field.key] !== undefined ? defaults[field.key] : (field.def || '');
   if (val === 'today') val = getTodayStr();
-  if (field.type === 'price') val = cleanPrice(val);
+  if (field.type === 'price') {
+    // Celda numérica de Excel: el punto es decimal (53.952 = 53,952), no separador de miles; el precio se entrega como número entero.
+    if (typeof rawVal === 'number' && isFinite(rawVal)) val = String(Math.round(rawVal));
+    else val = cleanPrice(val);
+  }
   else if (field.type === 'num') val = cleanNum(val);
   else if (field.type === 'num_dec') val = cleanNumDec(val);
   else if (field.type === 'rut') val = formatRUT(val);
@@ -2519,7 +2561,7 @@ function convertFile() {
 
   // Inventory overrides
   const isInv = currentImporter === 'inventario';
-  const invTipo = isInv ? document.getElementById('inv-tipo').value || 'AP' : '';
+  const invTipo = isInv ? document.getElementById('inv-tipo').value || 'AP' : '';   // AP = Apertura de inventario, PE = Parte de entrada (ambos solo con bodega destino)
   const invFecha = isInv ? dateInputToDefontana(document.getElementById('inv-fecha').value) : today;
   const invBodega = isInv ? document.getElementById('inv-bodega').value || 'BODEGACENTRAL' : '';
   const invCentro = isInv ? document.getElementById('inv-centro').value : '';
@@ -2647,12 +2689,31 @@ function convertFile() {
 
     // Build output row
     let outputRow;
+    let lotRows = [];
+    const rowWarns0 = [];
     if (isInv) {
-      outputRow = [
-        invTipo, invFecha, invCentro, out.bod_origen || '',
-        invBodega, out.articulo, out.cantidad, out.precio,
-        out.glosa || '', out.comentario || '',
+      // Un movimiento por lote (cantidad y vencimiento de cada uno); sin lotes, una sola fila
+      const mk = (qty, lote, vcto) => [
+        invTipo, invFecha, invCentro, '', invBodega, out.articulo, qty, out.precio,
+        out.glosa || '', out.comentario || '', '', '', '', '', (invTipo === 'PE' ? (out.cod_ficha || '11.111.111-1') : ''), lote || '', vcto || '', '', '', '', '', '',
       ];
+      const lots = [];
+      const vc = v => (v && String(v).trim()) ? normalizeDate(v) : '';
+      if (out.lote || out.vcto) lots.push([out.cantidad, out.lote, vc(out.vcto)]);
+      for (let n = 2; n <= 5; n++) {
+        if (out['lote' + n] || out['vcto' + n] || out['cant' + n]) {
+          if (!(parseFloat(out['cant' + n]) > 0)) { rowWarns0.push(`Lote ${n} (${out['lote' + n] || 'sin nombre'}) sin cantidad: se omitió`); continue; }
+          lots.push([out['cant' + n], out['lote' + n], vc(out['vcto' + n])]);
+        }
+      }
+      if (lots.length) {
+        const sum = lots.reduce((a, l) => a + (parseFloat(l[0]) || 0), 0);
+        outputRow = mk(...lots[0]);
+        lotRows = lots.slice(1).map(l => mk(...l));
+        if (lots.length > 1) rowWarns0.push(`${lots.length} lotes: se generaron ${lots.length} filas (total ${sum})`);
+      } else {
+        outputRow = mk(out.cantidad, '', '');
+      }
     } else if (currentImporter === 'tivendo') {
       // Plantilla Tivendo: las 18 columnas en el orden del ejemplo
       outputRow = imp.fields.map(f => out[f.key] ?? '');
@@ -2685,7 +2746,7 @@ function convertFile() {
     }
 
     // Advertencia: stock_max < stock_min → forzar stock_max a 0
-    const rowWarns = [];
+    const rowWarns = [...rowWarns0];
     if (catWarn) rowWarns.push(catWarn);
     if (currentImporter === 'tivendo') {
       if (out.utilidad && !out.tipo_utilidad) rowWarns.push('Utilidad sin "Tipo Utilidad" (Porciento o Monto)');
@@ -2739,8 +2800,8 @@ function convertFile() {
     }
 
     if (rowErrs.length > 0) errors.push({ row: idx+2, data: out, outputRow, errs: rowErrs });
-    else if (rowWarns.length > 0) { warns.push({ row: idx+2, data: out, outputRow, warns: rowWarns }); valid.push(outputRow); }
-    else valid.push(outputRow);
+    else if (rowWarns.length > 0) { warns.push({ row: idx+2, data: out, outputRow, warns: rowWarns }); valid.push(outputRow, ...lotRows); }
+    else valid.push(outputRow, ...lotRows);
   });
 
   convertedValid = valid;
