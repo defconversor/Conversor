@@ -68,6 +68,10 @@
   .header-badge { font-size: 11px; font-weight: 500; background: var(--orange-light); color: var(--orange-dark); padding: 2px 8px; border-radius: 20px; }
 
   /* LAYOUT */
+  /* ANUNCIO DE APOYO */
+  .support-bar { background: var(--blue-light); color: var(--blue); border-bottom: 1px solid #C5D4E5; text-align: center; font-size: 13px; padding: 8px 16px; line-height: 1.4; }
+  .support-bar a { color: var(--blue); font-weight: 600; }
+
   .app-layout { display: flex; min-height: calc(100vh - 52px); }
 
   /* SIDEBAR */
@@ -441,6 +445,8 @@
   </div>
 </header>
 
+<div class="support-bar">Si necesitas apoyo, contáctame: <strong>Catherine Méndez</strong> (<a href="mailto:cmendez@defontana.com">cmendez@defontana.com</a>)</div>
+
 <div class="app-layout">
   <!-- SIDEBAR -->
   <nav class="sidebar">
@@ -545,6 +551,8 @@
         <button class="btn-change" onclick="resetUpload()">Cambiar archivo</button>
       </div>
     </div>
+
+    <div id="kame-box" class="inline-alert info hidden" style="margin-top:14px"></div>
 
     <!-- ASISTENTE: reconoce el tipo de archivo y conversa (reglas locales, sin servidor ni IA externa) -->
     <div id="agent-panel" class="agent-panel hidden">
@@ -1230,6 +1238,7 @@ let convertedWarns = [];
 let userDefaults = {};
 let extraMappings = {};
 let fileName = '';
+let kameAll = null;   // fichas de Kame: { headers, rows, col } con todas las filas originales del archivo
 let shopifySource = false;   // el archivo cargado es una exportación de Shopify
 
 // ─── IMPORTER SWITCH ────────────────────────────────────────
@@ -1367,6 +1376,8 @@ function resetAll() {
   document.getElementById('result-section').classList.add('hidden');
   document.getElementById('file-input').value = '';
   document.getElementById('inv-panel').classList.add('hidden');
+  document.getElementById('kame-box').classList.add('hidden');
+  kameAll = null;
   if (!assistantMode) document.getElementById('agent-panel').classList.add('hidden');
 }
 
@@ -1629,7 +1640,56 @@ function csvToRows(text) {
   return lines.filter(Boolean).map(l => l.split(best).map(cleanCSVCell));
 }
 
+// ─── FORMATO KAME: fichas de clientes, proveedores y honorarios en un solo archivo (columna "Tipo Ficha") ───
+function kameKinds(v) {
+  const t = normalize(v);
+  return { cli: t.includes('cliente'), prov: t.includes('proveedor') };   // honorarios y empleados no se incluyen
+}
+function kameCount(all) {
+  const c = { cli: 0, prov: 0, solohon: 0, otros: 0 };
+  all.rows.forEach(r => {
+    const k = kameKinds(r[all.col]);
+    if (k.cli) c.cli++;
+    if (k.prov) c.prov++;
+    if (!k.cli && !k.prov) c.otros++;
+    if (!k.cli && !k.prov && normalize(r[all.col]).includes('honorario')) c.solohon++;
+  });
+  return c;
+}
+function kameApply() {
+  const box = document.getElementById('kame-box');
+  box.classList.add('hidden');
+  if (currentImporter !== 'clientes' && currentImporter !== 'proveedores') return;
+  if (!kameAll || kameAll.headers !== rawHeaders) {
+    const col = rawHeaders.map(normalize).indexOf('tipoficha');
+    if (col < 0) { kameAll = null; return; }
+    kameAll = { headers: rawHeaders, rows: rawData, col };
+  }
+  const all = kameAll, c = kameCount(all);
+  const mine = currentImporter === 'clientes' ? 'cli' : 'prov';
+  rawData = all.rows.filter(r => kameKinds(r[all.col])[mine]);
+  const other = mine === 'cli' ? 'proveedores' : 'clientes';
+  const nOther = mine === 'cli' ? c.prov : c.cli;
+  const myName = mine === 'cli' ? 'Clientes' : 'Proveedores';
+  const otherName = mine === 'cli' ? 'Proveedores' : 'Clientes';
+  let html = `<span>📋</span><div><strong>Archivo con fichas de Kame reconocido.</strong> Encontré ${c.cli.toLocaleString()} clientes y ${c.prov.toLocaleString()} proveedores` +
+    (c.otros ? `, y ${c.otros.toLocaleString()} fichas que no se incluyen (honorarios${c.otros > c.solohon ? ', empleados' : ''})` : '') +
+    `. Quedaron <strong>${rawData.length.toLocaleString()} filas</strong> para <strong>${myName}</strong>.` +
+    (nOther ? `<br><button type="button" class="btn-change" style="margin-top:8px;background:var(--blue);color:#fff;border-color:var(--blue)" onclick="kameGo('${other}')">Ir a ${otherName} con las ${nOther.toLocaleString()} filas listas →</button>` : '') +
+    (c.cli && c.prov ? `<br><span style="opacity:.8">Las fichas que son cliente y proveedor a la vez aparecen en los dos.</span>` : '') + `</div>`;
+  box.innerHTML = html;
+  box.classList.remove('hidden');
+}
+function kameGo(target) {
+  if (!kameAll) return;
+  const k = { all: kameAll, name: fileName };
+  switchImporter(target);
+  kameAll = k.all; fileName = k.name; rawHeaders = k.all.headers; rawData = k.all.rows;
+  onFileParsed();
+}
+
 function onFileParsed() {
+  kameApply();
   // Asistente: si el archivo es claramente de otro tipo, cambia de importador conservando los datos
   const det = assistantMode ? agentDetect() : { switchTo: null };   // fuera de la sección Asistente, cada importador funciona como siempre
   if (det.switchTo) {
@@ -3313,6 +3373,35 @@ function canonicalRegion(str) {
 function validateGeo(out, rowWarns) {
   const isCliente = (currentImporter === 'clientes' || currentImporter === 'proveedores');
   if (!isCliente) return;
+
+  // Si no viene comuna, intenta sacarla del texto de la dirección (o ciudad/región): solo si el nombre de la comuna
+  // está al final o entre comas (así no se confunde con calles como "Villarrica 123"). Si no se encuentra, queda Default.
+  {
+    const vacio = v => !v || !String(v).trim() || String(v).trim().toLowerCase() === 'default';
+    if (vacio(out.distrito)) {
+      const comunaEnTexto = txt => {
+        const t = normalizeGeo(String(txt || '').replace(/[.]/g, ' ')).replace(/[^a-z0-9ñ,;\-/ ]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!t) return null;
+        const segs = t.split(/[,;\/]|\s-\s/).map(x => x.trim()).filter(Boolean);
+        for (let i = segs.length - 1; i >= 0; i--) {            // de derecha a izquierda: la comuna suele ir al final
+          if (lookupGeo(segs[i])) return segs[i];
+        }
+        const words = t.split(' ');
+        for (let k = Math.min(3, words.length); k >= 1; k--) {   // últimas 1 a 3 palabras
+          const cand = words.slice(-k).join(' ');
+          const antes = words.slice(0, words.length - k).slice(-1)[0] || '';
+          if (/^(fundo|parcela|hijuela|lote|sector|villa|poblacion|pobl|camino|ruta)$/.test(antes)) continue;   // nombre de fundo/calle, no la comuna
+          if (cand.length >= 4 && lookupGeo(cand)) return cand;
+        }
+        return null;
+      };
+      const found = comunaEnTexto(out.direccion) || comunaEnTexto(out.ciudad);
+      if (found) {
+        out.distrito = found;
+        rowWarns.push(`Comuna "${found.toUpperCase()}" tomada del texto de la dirección: revísala`);
+      }
+    }
+  }
 
   const comNorm = normalizeGeo(out.distrito);
 
