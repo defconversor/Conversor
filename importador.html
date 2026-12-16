@@ -907,7 +907,7 @@ const IMPORTERS = {
       { key:'distrito',       label:'Comuna (Distrito)',       req:false, def:'Default',           detect:['comuna','distrito','district'] },
       { key:'ciudad',         label:'Ciudad',                 req:false, def:'Default',           detect:['ciudad','city','commune'] },
       { key:'estado',         label:'Región (Estado)',        req:false, def:'Default',           detect:['region','estado','state'] },
-      { key:'telefono',       label:'Teléfono',               req:false, def:'',                  detect:['telefono','phone','tel','fono'] },
+      { key:'telefono',       label:'Teléfono',               req:false, def:'',                  detect:['telefono','phone','tel','fono'], maxLen:20 },
       { key:'email',          label:'Email',                  req:false, def:'correo@correo.com', detect:['email','correo','mail','e_mail','e-mail'] },
       { key:'condicion_pago', label:'Condición de pago',      req:false, def:'',                  detect:['condicion_pago','cond_pago','condicion_venta','condicion_de_venta','plazo'], type:'cond_pago' },
       { key:'observaciones',  label:'Observaciones',          req:false, def:'',                  detect:['observacion','observaciones','nota','comment'] },
@@ -947,13 +947,13 @@ const IMPORTERS = {
       { key:'password_ecommerce', label:'Password Ecommerce', req:false, advanced:true, def:'', detect:['password_ecommerce'] },
       { key:'usa_ot', label:'Usa orden de trabajo (S/N)', req:false, advanced:true, def:'', detect:['usa_orden_de_trabajo'] },
       { key:'password_ot', label:'Password OT', req:false, advanced:true, def:'', detect:['password_ot'] },
-      { key:'ct_nombre', label:'Nombre del contacto', req:false, advanced:true, def:'', detect:['nombre_del_contacto','nombre_contacto','nopmbre_contacto'], exact:true },
+      { key:'ct_nombre', label:'Nombre del contacto', req:false, advanced:true, def:'', detect:['nombre_del_contacto','nombre_contacto','nopmbre_contacto'], exact:true, maxLen:100, cleanSemicolon:true },
       { key:'ct_direccion', label:'Dirección del contacto', req:false, advanced:true, def:'', detect:['direccion_del_contacto'], exact:true },
       { key:'ct_distrito', label:'Distrito del contacto', req:false, advanced:true, def:'', detect:['distrito_del_contacto','comuna_del_contacto'], exact:true },
       { key:'ct_ciudad', label:'Ciudad del contacto', req:false, advanced:true, def:'', detect:['ciudad_del_contacto'], exact:true },
       { key:'ct_estado', label:'Estado del contacto', req:false, advanced:true, def:'', detect:['estado_del_contacto','region_del_contacto'], exact:true },
       { key:'ct_pais', label:'País del contacto', req:false, advanced:true, def:'', detect:['pais_del_contacto'], exact:true },
-      { key:'ct_telefono', label:'Teléfono del contacto', req:false, advanced:true, def:'', detect:['telefono_del_contacto'], exact:true },
+      { key:'ct_telefono', label:'Teléfono del contacto', req:false, advanced:true, def:'', detect:['telefono_del_contacto'], exact:true, maxLen:20 },
       { key:'ct_fax', label:'Fax del contacto', req:false, advanced:true, def:'', detect:['fax_del_contacto'], exact:true },
       { key:'ct_email', label:'E-mail del contacto', req:false, advanced:true, def:'', detect:['e_mail_del_contacto'], exact:true },
       { key:'ct_zip', label:'ZIP del contacto', req:false, advanced:true, def:'', detect:['zip_del_contacto'], exact:true },
@@ -1147,7 +1147,7 @@ const IMPORTERS = {
       { key:'distrito',       label:'Comuna (Distrito)',      req:false, def:'Default',detect:['comuna','distrito','district'] },
       { key:'ciudad',         label:'Ciudad',                req:false, def:'Default',detect:['ciudad','city'] },
       { key:'estado',         label:'Región (Estado)',       req:false, def:'Default',detect:['region','estado','state'] },
-      { key:'telefono',       label:'Teléfono',              req:false, def:'',       detect:['telefono','phone','tel'] },
+      { key:'telefono',       label:'Teléfono',              req:false, def:'',       detect:['telefono','phone','tel'], maxLen:20 },
       { key:'email',          label:'Email',                 req:false, def:'',       detect:['email','correo','mail'] },
       { key:'condicion_pago', label:'Condición de pago',     req:false, def:'',       detect:['condicion_pago','cond_pago','condicion_venta','condicion_de_venta','plazo'], type:'cond_pago' },
     ],
@@ -2452,6 +2452,32 @@ function transformValue(rawVal, field, defaults) {
   return val;
 }
 
+// Teléfono: deja solo el primer número; el resto del texto (ej. nombre de la persona) se devuelve aparte
+function splitPhone(v) {
+  const txt = String(v || '').trim();
+  if (!txt) return { phone: '', rest: '', extra: 0 };
+  // tokens numéricos (se ignoran . - ( ) dentro del número) y texto
+  const parts = txt.split(/\s+/);
+  const nums = [], rest = [];
+  let cur = '';
+  const flush = () => { if (cur) { nums.push(cur); cur = ''; } };
+  parts.forEach(w => {
+    const d = w.replace(/[.\-()]/g, '').replace(/[,;]$/, '');
+    if (/^\+?\d+$/.test(d)) {
+      if (cur && cur.replace(/\D/g, '').length >= 8) flush();   // el número anterior ya está completo
+      cur += d;
+    } else {
+      flush();
+      const t = w.replace(/^[,;.\-]+|[,;.\-]+$/g, '');
+      if (t) rest.push(t);
+    }
+  });
+  flush();
+  const valid = nums.filter(n => n.replace(/\D/g, '').length >= 6);
+  if (!valid.length) return { phone: txt, rest: '', extra: 0 };
+  return { phone: valid[0].substring(0, 20), rest: rest.join(' ').trim(), extra: valid.length - 1 };
+}
+
 // ─── CONVERSION ─────────────────────────────────────────────
 function convertFile() {
   // Gather mapping from selects
@@ -2505,6 +2531,7 @@ function convertFile() {
   rawData.forEach((row, idx) => {
     const out = {};
     const rowErrs = [];
+    let phoneNote = '';
 
     imp.fields.forEach(field => {
       const colName = currentMapping[field.key];
@@ -2559,6 +2586,19 @@ function convertFile() {
       if (!out[cl] && out[ck]) out[cl] = out[ck];
       // Si cod_cliente no tiene valor pero cod_legal sí, copiar
       if (!out[ck] && out[cl]) out[ck] = out[cl];
+    }
+    // Teléfonos: solo el número (el primero); lo demás queda como nombre del contacto si ese dato falta
+    if (currentImporter === 'clientes' || currentImporter === 'proveedores') {
+      ['telefono', 'ct_telefono'].forEach(k => {
+        if (out[k] === undefined || out[k] === '') return;
+        const rawTel = out[k];
+        const sp = splitPhone(out[k]);
+        if (sp.phone === String(out[k]).trim() && !sp.rest) return;
+        out[k] = sp.phone;
+        if (sp.rest && currentImporter === 'clientes' && !out.ct_nombre) out.ct_nombre = sp.rest.substring(0, 100);
+        if (k === 'telefono' && currentImporter === 'clientes' && (out.ct_telefono === undefined || out.ct_telefono === '' || out.ct_telefono === rawTel)) out.ct_telefono = sp.phone;
+        phoneNote = `Teléfono con más texto: quedó solo el número ${sp.phone}` + (sp.extra ? ` (había ${sp.extra} número${sp.extra > 1 ? 's' : ''} más)` : '') + (sp.rest ? `; "${sp.rest}" pasó a nombre del contacto` : '');
+      });
     }
     if (currentImporter === 'clientes') {
       // Rubro: en Defontana el código es "1" (nombre "Proveedores y Clientes SP"); si viene el nombre, se usa el código
@@ -2653,6 +2693,7 @@ function convertFile() {
       if (!parseFloat(out.precio)) rowWarns.push('Precio vacío o 0');
     }
 
+    if (phoneNote) rowWarns.push(phoneNote);
     // Validación geográfica clientes/proveedores
     validateGeo(out, rowWarns);
 
